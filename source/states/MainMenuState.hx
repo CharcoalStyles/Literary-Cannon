@@ -6,6 +6,9 @@ import flixel.FlxG;
 import flixel.FlxState;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import playtests.GridPathState;
+import playtests.PagesState;
+import playtests.ScatterState;
 import utils.GlobalState;
 
 class MainMenuState extends FlxState
@@ -34,10 +37,16 @@ class MainMenuState extends FlxState
 		});
 		var mainPage = menu.createPage("Main");
 		var settingsPage = menu.createPage("Settings");
+		var playtestsPage = menu.createPage("Playtests");
 
 		mainPage.addItem("Start Game", () ->
 		{
 			FlxG.switchState(() -> new PlayState());
+		});
+
+		mainPage.addItem("Playtests", () ->
+		{
+			menu.openPage("Playtests");
 		});
 
 		mainPage.addItem("Settings", () ->
@@ -52,6 +61,14 @@ class MainMenuState extends FlxState
 		});
 		#end
 
+		playtestsPage.addItem("1. Grid and Path", () -> FlxG.switchState(() -> new GridPathState()));
+		playtestsPage.addItem("2. Pages and slot loss", () -> FlxG.switchState(() -> new PagesState()));
+		playtestsPage.addItem("3. Scatter (model E)", () -> FlxG.switchState(() -> new ScatterState()));
+		playtestsPage.addItem("Back", () ->
+		{
+			menu.openPage("Main");
+		});
+
 		settingsPage.addItem("Back", () ->
 		{
 			menu.openPage("Main");
@@ -60,6 +77,7 @@ class MainMenuState extends FlxState
 
 		mainPage.show(true);
 		settingsPage.hide(true);
+		playtestsPage.hide(true);
 
 		add(menu);
 
