@@ -89871,7 +89871,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 885320;
+	this.version = 863979;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -141525,8 +141525,11 @@ playtests_Slot.prototype = {
 	,bonus: null
 	,mult: null
 	,special: null
+	,base: function() {
+		return this.points + this.bonus;
+	}
 	,value: function() {
-		return (this.points + this.bonus) * this.mult;
+		return this.base() * this.mult;
 	}
 	,__class__: playtests_Slot
 };
@@ -141809,7 +141812,7 @@ playtests_GridScene.prototype = $extend(flixel_FlxState.prototype,{
 			this.view.clearPath();
 		}
 		var w = this.view.word();
-		var tag = w.length == 0 ? "" : w.length < this.minLen ? "  (too short)" : Object.prototype.hasOwnProperty.call(this.gs.dictionary.h,w) ? "  (word!)  " + this.view.score() : "  (not a word)";
+		var tag = w.length == 0 ? "" : w.length < this.minLen ? "  (too short)" : Object.prototype.hasOwnProperty.call(this.gs.dictionary.h,w) ? "  (word!)  " + this.view.scoreText() : "  (not a word)";
 		this.preview.set_text(w.toUpperCase() + tag);
 	}
 	,__class__: playtests_GridScene
@@ -141833,6 +141836,7 @@ var playtests_GridView = function(x,y,model) {
 	this.bgs = [];
 	this.gap = 8;
 	this.cell = 104;
+	this.multWord = false;
 	this.diagonals = true;
 	this.path = [];
 	flixel_group_FlxTypedGroup.call(this);
@@ -141847,6 +141851,7 @@ playtests_GridView.prototype = $extend(flixel_group_FlxTypedGroup.prototype,{
 	model: null
 	,path: null
 	,diagonals: null
+	,multWord: null
 	,ox: null
 	,oy: null
 	,cell: null
@@ -141914,16 +141919,37 @@ playtests_GridView.prototype = $extend(flixel_group_FlxTypedGroup.prototype,{
 		}
 		return _g.join("");
 	}
-	,score: function() {
-		var s = 0;
+	,sumAndMult: function() {
+		var sum = 0;
+		var mult = 1;
 		var _g = 0;
 		var _g1 = this.path;
 		while(_g < _g1.length) {
 			var i = _g1[_g];
 			++_g;
-			s += this.model.slots[i].value();
+			var sl = this.model.slots[i];
+			if(this.multWord) {
+				sum += sl.base();
+				mult *= sl.mult;
+			} else {
+				sum += sl.value();
+			}
 		}
-		return s;
+		return { sum : sum, mult : mult};
+	}
+	,score: function() {
+		var r = this.sumAndMult();
+		return r.sum * r.mult;
+	}
+	,scoreText: function() {
+		var r = this.sumAndMult();
+		if(r.mult > 1) {
+			return r.sum + " x" + r.mult + " = " + r.sum * r.mult;
+		} else if(r.sum == null) {
+			return "null";
+		} else {
+			return "" + r.sum;
+		}
 	}
 	,refresh: function() {
 		var _g = 0;
@@ -141942,7 +141968,7 @@ playtests_GridView.prototype = $extend(flixel_group_FlxTypedGroup.prototype,{
 			}
 			bg.set_color(n == this.path.length - 1 && n >= 0 ? -10835713 : n >= 0 ? -6302721 : s.mult > 1 ? -20384 : s.special ? -7558 : -3856);
 			this.letters[i].set_text(s.letter.toUpperCase());
-			var v = s.value();
+			var v = this.multWord ? s.base() : s.value();
 			this.pts[i].set_text((s.mult > 1 ? "x" + s.mult + " " : "") + (s.bonus > 0 ? "+" + s.bonus + " " : "") + v);
 			this.orders[i].set_text(n >= 0 ? Std.string(n + 1) : "");
 		}
@@ -142173,15 +142199,29 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 	,__class__: playtests_PagesState
 });
 var playtests_ScatterState = function() {
+	this.letterBtns = [];
+	this.modBtns = [];
+	this.drawerX = 1920;
+	this.drawerOpen = false;
 	this.showHelp = true;
+	this.selLetters = new haxe_ds_StringMap();
+	this.selMods = [2];
+	this.multWord = true;
+	this.bonusValue = 3;
 	this.lostSlots = 0;
 	this.fallback = false;
-	this.rarePool = true;
 	this.count = 3;
 	this.variant = 1;
 	playtests_GridScene.call(this);
 	this.title = "Playtest 3: Scatter (model E)";
-	this.help = "Orange tile = modifier (x2). Yellow tile = special tile (+3). Reroll to see a new scatter. Press H to hide or show the help text.";
+	this.help = "Orange tile = multiplier. Yellow tile = special tile (+bonus). Reroll for a new scatter. H hides help, Tab opens the item drawer.";
+	var _g = 0;
+	var _g1 = "qzxjk".split("");
+	while(_g < _g1.length) {
+		var l = _g1[_g];
+		++_g;
+		this.selLetters.h[l] = true;
+	}
 };
 $hxClasses["playtests.ScatterState"] = playtests_ScatterState;
 playtests_ScatterState.__name__ = "playtests.ScatterState";
@@ -142189,11 +142229,20 @@ playtests_ScatterState.__super__ = playtests_GridScene;
 playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 	variant: null
 	,count: null
-	,rarePool: null
 	,fallback: null
 	,lostSlots: null
+	,bonusValue: null
+	,multWord: null
+	,selMods: null
+	,selLetters: null
 	,info: null
 	,showHelp: null
+	,drawer: null
+	,drawerOpen: null
+	,drawerX: null
+	,modBtns: null
+	,letterBtns: null
+	,selText: null
 	,buildPanel: function() {
 		var _gthis = this;
 		playtests_GridScene.prototype.buildPanel.call(this);
@@ -142212,17 +142261,25 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 			_gthis.newGrid(false);
 		});
 		this.panel.hint("How many items are scattered each page. Capped at the surviving slots.");
-		this.panel.row("Pool (V2, V3)",function() {
-			if(_gthis.rarePool) {
-				return "rare QZXJK";
+		this.panel.row("Multiplier applies to",function() {
+			if(_gthis.multWord) {
+				return "whole word";
 			} else {
-				return "common ETAOINS";
+				return "its tile";
 			}
 		},function(d) {
-			_gthis.rarePool = !_gthis.rarePool;
+			_gthis.multWord = !_gthis.multWord;
+			_gthis.view.multWord = _gthis.multWord;
+			_gthis.view.refresh();
+		});
+		this.panel.hint("Whole word: multipliers on your Path multiply the word total. Its tile: only that tile's points.");
+		this.panel.row("Special tile bonus",function() {
+			return "+" + _gthis.bonusValue;
+		},function(d) {
+			_gthis.bonusValue = Math.max(0,Math.min(10,_gthis.bonusValue + d)) | 0;
 			_gthis.newGrid(false);
 		});
-		this.panel.hint("Which letters the special tiles are. Not used by V1. Rare = Q Z X J K.");
+		this.panel.hint("Points a scattered letter adds to its tile (V2, V3).");
 		this.panel.row("V3 no match",function() {
 			if(_gthis.fallback) {
 				return "random slot";
@@ -142241,16 +142298,198 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 			_gthis.newGrid(false);
 		});
 		this.panel.hint("Slots removed before scatter, to see X crowd a damaged grid.");
+		this.panel.button("Item drawer (Tab)",$bind(this,this.toggleDrawer));
+		this.view.multWord = this.multWord;
 		this.newGrid(false);
 	}
 	,create: function() {
 		playtests_GridScene.prototype.create.call(this);
-		this.info = new flixel_text_FlxText(1180,740,700,"",20);
+		this.info = new flixel_text_FlxText(1180,800,700,"",20);
 		this.info.setFormat(null,20,-1511692,"left");
 		this.add(this.info);
+		this.buildDrawer();
+	}
+	,buildDrawer: function() {
+		var _gthis = this;
+		this.drawer = new flixel_group_FlxTypedSpriteGroup(1920,0);
+		var bg = new flixel_FlxSprite(0,0);
+		bg.makeGraphic(760,1080,-15920100);
+		this.drawer.add(bg);
+		var t = new flixel_text_FlxText(24,30,0,"Item drawer",36);
+		t.setFormat(null,36,-1,"left");
+		this.drawer.add(t);
+		this.drawer.add(new playtests_Btn(520,28,200,44,"Close (Tab)",$bind(this,this.toggleDrawer)));
+		var d1 = new flixel_text_FlxText(24,110,700,"Modifiers (V1): multiplier values that may land. Green = in the pool.",20);
+		d1.setFormat(null,20,-4668208,"left");
+		this.drawer.add(d1);
+		var i = 0;
+		var v = 2;
+		var b = new playtests_Btn(24 + i * 120,150,100,52,"x" + v,null);
+		b.setCb(function() {
+			_gthis.toggleMod(v);
+		});
+		this.drawer.add(b);
+		this.modBtns.push({ b : b, v : v});
+		++i;
+		var v1 = 3;
+		var b = new playtests_Btn(24 + i * 120,150,100,52,"x" + v1,null);
+		b.setCb(function() {
+			_gthis.toggleMod(v1);
+		});
+		this.drawer.add(b);
+		this.modBtns.push({ b : b, v : v1});
+		++i;
+		var v2 = 5;
+		var b = new playtests_Btn(24 + i * 120,150,100,52,"x" + v2,null);
+		b.setCb(function() {
+			_gthis.toggleMod(v2);
+		});
+		this.drawer.add(b);
+		this.modBtns.push({ b : b, v : v2});
+		++i;
+		var d2 = new flixel_text_FlxText(24,250,700,"Letters (V2, V3): which letters may be scattered. Green = in the pool.",20);
+		d2.setFormat(null,20,-4668208,"left");
+		this.drawer.add(d2);
+		var letters = "abcdefghijklmnopqrstuvwxyz".split("");
+		var _g = 0;
+		var _g1 = letters.length;
+		while(_g < _g1) {
+			var k = _g++;
+			var l = [letters[k]];
+			var b = new playtests_Btn(24 + k % 9 * 78,290 + Math.floor(k / 9) * 66,68,56,l[0].toUpperCase(),null);
+			b.setCb((function(l) {
+				return function() {
+					_gthis.toggleLetter(l[0]);
+				};
+			})(l));
+			this.drawer.add(b);
+			this.letterBtns.push({ b : b, l : l[0]});
+		}
+		var q = 520;
+		var presets = [{ n : "Rare", s : "qzxjk"},{ n : "Common", s : "etaoins"},{ n : "Vowels", s : "aeiou"},{ n : "All", s : "abcdefghijklmnopqrstuvwxyz"},{ n : "None", s : ""}];
+		var _g = 0;
+		var _g1 = presets.length;
+		while(_g < _g1) {
+			var j = _g++;
+			var p = [presets[j]];
+			this.drawer.add(new playtests_Btn(24 + j * 140,560,130,46,p[0].n,(function(p) {
+				return function() {
+					_gthis.selLetters = new haxe_ds_StringMap();
+					var _g = 0;
+					var _g1 = p[0].s.split("");
+					while(_g < _g1.length) {
+						var l = _g1[_g];
+						++_g;
+						_gthis.selLetters.h[l] = true;
+					}
+					_gthis.changed();
+				};
+			})(p)));
+		}
+		this.selText = new flixel_text_FlxText(24,640,700,"",22);
+		this.selText.setFormat(null,22,-11702,"left");
+		this.drawer.add(this.selText);
+		var n = new flixel_text_FlxText(24,740,700,"Scatter picks at random from what is selected here. An empty selection falls back to x2 and the rare letters. V1 uses modifiers, V2 and V3 use letters.",20);
+		n.setFormat(null,20,-7495501,"left");
+		this.drawer.add(n);
+		this.add(this.drawer);
+		this.changed(false);
+	}
+	,toggleMod: function(v) {
+		if(this.selMods.indexOf(v) >= 0) {
+			HxOverrides.remove(this.selMods,v);
+		} else {
+			this.selMods.push(v);
+		}
+		this.changed();
+	}
+	,toggleLetter: function(l) {
+		if(Object.prototype.hasOwnProperty.call(this.selLetters.h,l)) {
+			var _this = this.selLetters;
+			if(Object.prototype.hasOwnProperty.call(_this.h,l)) {
+				delete(_this.h[l]);
+			}
+		} else {
+			this.selLetters.h[l] = true;
+		}
+		this.changed();
+	}
+	,chosenLetters: function() {
+		var _g = [];
+		var h = this.selLetters.h;
+		var l_h = h;
+		var l_keys = Object.keys(h);
+		var l_length = l_keys.length;
+		var l_current = 0;
+		while(l_current < l_length) {
+			var l = l_keys[l_current++];
+			_g.push(l);
+		}
+		var a = _g;
+		if(a.length > 0) {
+			return a;
+		} else {
+			return "qzxjk".split("");
+		}
+	}
+	,chosenMods: function() {
+		if(this.selMods.length > 0) {
+			return this.selMods;
+		} else {
+			return [2];
+		}
+	}
+	,changed: function(rescatter) {
+		if(rescatter == null) {
+			rescatter = true;
+		}
+		var _g = 0;
+		var _g1 = this.modBtns;
+		while(_g < _g1.length) {
+			var m = _g1[_g];
+			++_g;
+			m.b.on = this.selMods.indexOf(m.v) >= 0;
+		}
+		var _g = 0;
+		var _g1 = this.letterBtns;
+		while(_g < _g1.length) {
+			var l = _g1[_g];
+			++_g;
+			var tmp = Object.prototype.hasOwnProperty.call(this.selLetters.h,l.l);
+			l.b.on = tmp;
+		}
+		var tmp = this.selText;
+		var tmp1;
+		if(this.selMods.length == 0) {
+			tmp1 = "no modifiers (x2 used)";
+		} else {
+			var _g = [];
+			var _g1 = 0;
+			var _g2 = this.selMods;
+			while(_g1 < _g2.length) {
+				var m = _g2[_g1];
+				++_g1;
+				_g.push("x" + m);
+			}
+			tmp1 = _g.join(" ");
+		}
+		tmp.set_text("Selected: " + tmp1 + "\n" + (Lambda.count(this.selLetters) == 0 ? "no letters (rare set used)" : this.chosenLetters().join(" ").toUpperCase()));
+		if(rescatter) {
+			this.newGrid(false);
+		}
+	}
+	,toggleDrawer: function() {
+		this.drawerOpen = !this.drawerOpen;
 	}
 	,update: function(elapsed) {
+		this.drawerX += ((this.drawerOpen ? 1160 : 1920) - this.drawerX) * Math.min(1,elapsed * 12);
+		this.drawer.set_x(this.drawerX);
+		this.panel.set_active(!this.drawerOpen);
 		playtests_GridScene.prototype.update.call(this,elapsed);
+		var _this = flixel_FlxG.keys.justPressed;
+		if(_this.keyManager.checkStatusUnsafe(9,_this.status)) {
+			this.toggleDrawer();
+		}
 		var _this = flixel_FlxG.keys.justPressed;
 		if(_this.keyManager.checkStatusUnsafe(72,_this.status)) {
 			this.showHelp = !this.showHelp;
@@ -142277,7 +142516,8 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 		this.view.refresh();
 	}
 	,scatter: function() {
-		var pool = (this.rarePool ? "qzxjk" : "etaoins").split("");
+		var pool = this.chosenLetters();
+		var mods = this.chosenMods();
 		var live = this.model.liveIndices();
 		flixel_FlxG.random.shuffle(live);
 		var n = Math.min(this.count,live.length) | 0;
@@ -142290,12 +142530,12 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 			switch(this.variant) {
 			case 1:
 				var s = this.model.slots[live[k]];
-				s.mult = 2;
+				s.mult = mods[flixel_FlxG.random.int(0,mods.length - 1)];
 				s.special = true;
 				++placed;
 				break;
 			case 2:
-				this.model.overwrite(live[k],letter,3);
+				this.model.overwrite(live[k],letter,this.bonusValue);
 				++placed;
 				break;
 			default:
@@ -142312,11 +142552,11 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 				var matches = _g2;
 				if(matches.length > 0) {
 					var i1 = matches[flixel_FlxG.random.int(0,matches.length - 1)];
-					this.model.slots[i1].bonus = 3;
+					this.model.slots[i1].bonus = this.bonusValue;
 					this.model.slots[i1].special = true;
 					++placed;
 				} else if(this.fallback) {
-					this.model.overwrite(live[k],letter,3);
+					this.model.overwrite(live[k],letter,this.bonusValue);
 					++placed;
 				}
 			}
@@ -142326,6 +142566,7 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 	,__class__: playtests_ScatterState
 });
 var playtests_Btn = function(x,y,w,h,label,cb) {
+	this.on = false;
 	flixel_group_FlxTypedSpriteGroup.call(this,x,y);
 	this.w = w;
 	this.h = h;
@@ -142347,6 +142588,10 @@ playtests_Btn.prototype = $extend(flixel_group_FlxTypedSpriteGroup.prototype,{
 	,w: null
 	,h: null
 	,cb: null
+	,on: null
+	,setCb: function(f) {
+		this.cb = f;
+	}
 	,over: function() {
 		if(flixel_FlxG.mouse.x >= this.x && flixel_FlxG.mouse.x <= this.x + this.w && flixel_FlxG.mouse.y >= this.y) {
 			return flixel_FlxG.mouse.y <= this.y + this.h;
@@ -142357,8 +142602,8 @@ playtests_Btn.prototype = $extend(flixel_group_FlxTypedSpriteGroup.prototype,{
 	,update: function(elapsed) {
 		flixel_group_FlxTypedSpriteGroup.prototype.update.call(this,elapsed);
 		var o = this.over();
-		this.bg.set_color(o ? -10715224 : -12955541);
-		if(o && flixel_FlxG.mouse._leftButton.current == 2) {
+		this.bg.set_color(this.on ? o ? -12606613 : -13726889 : o ? -10715224 : -12955541);
+		if(o && flixel_FlxG.mouse._leftButton.current == 2 && this.cb != null) {
 			this.cb();
 		}
 	}
@@ -146960,7 +147205,7 @@ openfl_utils__$internal_TouchData.__pool = new lime_utils_ObjectPool(function() 
 	data.reset();
 });
 openfl_utils__$internal_format_amf3_AMF3Array.__meta__ = { fields : { extra : { optional : null}}};
-playtests_ScatterState.variantText = ["V1: MODIFIERS ON ANY LETTER\nYou buy modifiers (stickers). Each page they land on random letters already on the grid, and the letter underneath stays random. Here a modifier is x2 on that tile (orange). Least control: you only know a modifier will land somewhere. Cheapest to build.","V2: LETTERS INTO RANDOM SLOTS\nYou buy specific letters. Each page they are placed in random slots and overwrite the base tile there (yellow, +3). You choose the letter, not where it lands. It adds new letters, so it can also overwrite a good tile.","V3: LETTERS ONTO MATCHING LETTERS\nYou buy specific letters. They land on matching letters already on the grid (a bought E upgrades an existing E, +3, yellow). It adds no new letters, so it does nothing if the letter is absent (see V3 no match). Most planning, but conditional."];
+playtests_ScatterState.variantText = ["V1: MODIFIERS ON ANY LETTER\nYou buy modifiers (stickers). Each page they land on random letters already on the grid, and the letter underneath stays random. Each lands on a different letter (orange). Least control: you only know a modifier will land somewhere. Cheapest to build.","V2: LETTERS INTO RANDOM SLOTS\nYou buy specific letters. Each page they are placed in random slots and overwrite the base tile there (yellow, + bonus points). You choose the letter, not where it lands. It adds new letters, so it can also overwrite a good tile.","V3: LETTERS ONTO MATCHING LETTERS\nYou buy specific letters. They land on matching letters already on the grid (a bought E upgrades an existing E, + bonus points, yellow). It adds no new letters, so it does nothing if the letter is absent (see V3 no match). Most planning, but conditional."];
 ApplicationMain.main();
 })(typeof exports != "undefined" ? exports : typeof window != "undefined" ? window : typeof self != "undefined" ? self : this, typeof window != "undefined" ? window : typeof global != "undefined" ? global : typeof self != "undefined" ? self : this);
 
