@@ -89871,7 +89871,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 845000;
+	this.version = 885320;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -142173,6 +142173,7 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 	,__class__: playtests_PagesState
 });
 var playtests_ScatterState = function() {
+	this.showHelp = true;
 	this.lostSlots = 0;
 	this.fallback = false;
 	this.rarePool = true;
@@ -142180,7 +142181,7 @@ var playtests_ScatterState = function() {
 	this.variant = 1;
 	playtests_GridScene.call(this);
 	this.title = "Playtest 3: Scatter (model E)";
-	this.help = "Orange = modifier (x2). Yellow = special tile (+3). Reroll to see a new scatter. Special tiles score more, so go find them.";
+	this.help = "Orange tile = modifier (x2). Yellow tile = special tile (+3). Reroll to see a new scatter. Press H to hide or show the help text.";
 };
 $hxClasses["playtests.ScatterState"] = playtests_ScatterState;
 playtests_ScatterState.__name__ = "playtests.ScatterState";
@@ -142191,6 +142192,8 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 	,rarePool: null
 	,fallback: null
 	,lostSlots: null
+	,info: null
+	,showHelp: null
 	,buildPanel: function() {
 		var _gthis = this;
 		playtests_GridScene.prototype.buildPanel.call(this);
@@ -142201,12 +142204,14 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 			_gthis.variant = Math.max(1,Math.min(3,_gthis.variant + d)) | 0;
 			_gthis.newGrid(false);
 		});
+		this.panel.hint("Which scatter rule is used. Read the box at the bottom for what each does.");
 		this.panel.row("X (scattered per page)",function() {
 			return Std.string(_gthis.count);
 		},function(d) {
 			_gthis.count = Math.max(0,Math.min(25,_gthis.count + d)) | 0;
 			_gthis.newGrid(false);
 		});
+		this.panel.hint("How many items are scattered each page. Capped at the surviving slots.");
 		this.panel.row("Pool (V2, V3)",function() {
 			if(_gthis.rarePool) {
 				return "rare QZXJK";
@@ -142217,6 +142222,7 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 			_gthis.rarePool = !_gthis.rarePool;
 			_gthis.newGrid(false);
 		});
+		this.panel.hint("Which letters the special tiles are. Not used by V1. Rare = Q Z X J K.");
 		this.panel.row("V3 no match",function() {
 			if(_gthis.fallback) {
 				return "random slot";
@@ -142227,13 +142233,31 @@ playtests_ScatterState.prototype = $extend(playtests_GridScene.prototype,{
 			_gthis.fallback = !_gthis.fallback;
 			_gthis.newGrid(false);
 		});
+		this.panel.hint("V3 only: when the letter is not on the grid, skip it or drop it in a random slot.");
 		this.panel.row("Lost slots (crowding)",function() {
 			return Std.string(_gthis.lostSlots);
 		},function(d) {
 			_gthis.lostSlots = Math.max(0,Math.min(20,_gthis.lostSlots + d)) | 0;
 			_gthis.newGrid(false);
 		});
+		this.panel.hint("Slots removed before scatter, to see X crowd a damaged grid.");
 		this.newGrid(false);
+	}
+	,create: function() {
+		playtests_GridScene.prototype.create.call(this);
+		this.info = new flixel_text_FlxText(1180,740,700,"",20);
+		this.info.setFormat(null,20,-1511692,"left");
+		this.add(this.info);
+	}
+	,update: function(elapsed) {
+		playtests_GridScene.prototype.update.call(this,elapsed);
+		var _this = flixel_FlxG.keys.justPressed;
+		if(_this.keyManager.checkStatusUnsafe(72,_this.status)) {
+			this.showHelp = !this.showHelp;
+		}
+		this.panel.showHints(this.showHelp);
+		this.info.set_visible(this.showHelp);
+		this.info.set_text(playtests_ScatterState.variantText[this.variant - 1]);
 	}
 	,newGrid: function(resize) {
 		playtests_GridScene.prototype.newGrid.call(this,resize);
@@ -142341,6 +142365,7 @@ playtests_Btn.prototype = $extend(flixel_group_FlxTypedSpriteGroup.prototype,{
 	,__class__: playtests_Btn
 });
 var playtests_Panel = function(x,y) {
+	this.hints = [];
 	this.values = [];
 	flixel_group_FlxTypedGroup.call(this);
 	this.x = x;
@@ -142355,6 +142380,7 @@ playtests_Panel.prototype = $extend(flixel_group_FlxTypedGroup.prototype,{
 	,y: null
 	,cy: null
 	,values: null
+	,hints: null
 	,header: function(label) {
 		var t = new flixel_text_FlxText(this.x,this.cy,0,label,28);
 		t.setFormat(null,28,-11702,"left");
@@ -142380,6 +142406,22 @@ playtests_Panel.prototype = $extend(flixel_group_FlxTypedGroup.prototype,{
 	,button: function(label,cb) {
 		this.add(new playtests_Btn(this.x,this.cy,330,38,label,cb));
 		this.cy += 48;
+	}
+	,hint: function(text) {
+		var t = new flixel_text_FlxText(this.x,this.cy - 6,760,text,16);
+		t.setFormat(null,16,-7495501,"left");
+		this.add(t);
+		this.hints.push(t);
+		this.cy += 28;
+	}
+	,showHints: function(b) {
+		var _g = 0;
+		var _g1 = this.hints;
+		while(_g < _g1.length) {
+			var h = _g1[_g];
+			++_g;
+			h.set_visible(b);
+		}
 	}
 	,gap: function(px) {
 		if(px == null) {
@@ -146918,6 +146960,7 @@ openfl_utils__$internal_TouchData.__pool = new lime_utils_ObjectPool(function() 
 	data.reset();
 });
 openfl_utils__$internal_format_amf3_AMF3Array.__meta__ = { fields : { extra : { optional : null}}};
+playtests_ScatterState.variantText = ["V1: MODIFIERS ON ANY LETTER\nYou buy modifiers (stickers). Each page they land on random letters already on the grid, and the letter underneath stays random. Here a modifier is x2 on that tile (orange). Least control: you only know a modifier will land somewhere. Cheapest to build.","V2: LETTERS INTO RANDOM SLOTS\nYou buy specific letters. Each page they are placed in random slots and overwrite the base tile there (yellow, +3). You choose the letter, not where it lands. It adds new letters, so it can also overwrite a good tile.","V3: LETTERS ONTO MATCHING LETTERS\nYou buy specific letters. They land on matching letters already on the grid (a bought E upgrades an existing E, +3, yellow). It adds no new letters, so it does nothing if the letter is absent (see V3 no match). Most planning, but conditional."];
 ApplicationMain.main();
 })(typeof exports != "undefined" ? exports : typeof window != "undefined" ? window : typeof self != "undefined" ? self : this, typeof window != "undefined" ? window : typeof global != "undefined" ? global : typeof self != "undefined" ? self : this);
 
