@@ -49,6 +49,7 @@ class Panel extends FlxGroup
 	var y:Float;
 	var cy:Float;
 	var values:Array<{txt:FlxText, fn:() -> String}> = [];
+	var hints:Array<FlxText> = [];
 
 	public function new(x:Float, y:Float)
 	{
@@ -85,6 +86,22 @@ class Panel extends FlxGroup
 	{
 		add(new Btn(x, cy, 330, 38, label, cb));
 		cy += 48;
+	}
+
+	/** Small explanatory line under the previous row. Toggle with showHints. **/
+	public function hint(text:String)
+	{
+		var t = new FlxText(x, cy - 6, 760, text, 16);
+		t.setFormat(null, 16, 0xff8da0b3, LEFT);
+		add(t);
+		hints.push(t);
+		cy += 28;
+	}
+
+	public function showHints(b:Bool)
+	{
+		for (h in hints)
+			h.visible = b;
 	}
 
 	public function gap(px:Float = 16)
