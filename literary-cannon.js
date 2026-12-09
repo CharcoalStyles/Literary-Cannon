@@ -89871,7 +89871,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 346325;
+	this.version = 845000;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -142001,20 +142001,24 @@ var playtests_PagesState = function() {
 	this.log = [];
 	this.dead = false;
 	this.repair = 1;
-	this.lossTable = [0,0,0,1,1];
+	this.lossTable = [0,0,1,1,0];
 	this.battle = 1;
 	this.page = 1;
 	this.pages = 5;
-	this.target = 15;
+	this.lossOnWin = false;
+	this.total = 0;
+	this.target = 40;
 	playtests_GridScene.call(this);
 	this.title = "Playtest 2: Pages and slot loss";
-	this.help = "Each page is one Word. Score the target to win the battle. Finishing a page costs slots per the table; a win repairs.";
+	this.help = "Each page is one Word. Page scores add up toward one goal for the whole battle. A page that misses the goal costs slots per the table; a win repairs.";
 };
 $hxClasses["playtests.PagesState"] = playtests_PagesState;
 playtests_PagesState.__name__ = "playtests.PagesState";
 playtests_PagesState.__super__ = playtests_GridScene;
 playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 	target: null
+	,total: null
+	,lossOnWin: null
 	,pages: null
 	,page: null
 	,battle: null
@@ -142026,10 +142030,19 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 		var _gthis = this;
 		playtests_GridScene.prototype.buildPanel.call(this);
 		this.panel.header("Battle rules");
-		this.panel.row("Target score",function() {
+		this.panel.row("Battle goal (total score)",function() {
 			return Std.string(_gthis.target);
 		},function(d) {
-			_gthis.target = Math.max(1,_gthis.target + d * 5) | 0;
+			_gthis.target = Math.max(5,_gthis.target + d * 5) | 0;
+		});
+		this.panel.row("Winning page also loses slots",function() {
+			if(_gthis.lossOnWin) {
+				return "yes";
+			} else {
+				return "no";
+			}
+		},function(d) {
+			_gthis.lossOnWin = !_gthis.lossOnWin;
 		});
 		this.panel.row("Repair after win",function() {
 			return Std.string(_gthis.repair);
@@ -142061,7 +142074,7 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 		},function(d) {
 			_gthis.lossTable[4] = Math.max(0,Math.min(5,_gthis.lossTable[4] + d)) | 0;
 		});
-		this.panel.button("Fail this page (F)",$bind(this,this.failPage));
+		this.panel.button("Skip page, score 0 (F)",$bind(this,this.failPage));
 		this.panel.button("Restart run (R)",$bind(this,this.restart));
 	}
 	,newGrid: function(resize) {
@@ -142075,6 +142088,7 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 	,restart: function() {
 		this.page = 1;
 		this.battle = 1;
+		this.total = 0;
 		this.dead = false;
 		this.log = [];
 		this.model.resize(this.gridSize);
@@ -142082,7 +142096,10 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 		this.say("New run.");
 	}
 	,finishPage: function(won,note) {
-		var lost = this.model.loseRandom(this.lossTable[this.page - 1]);
+		var lost = won && !this.lossOnWin ? 0 : this.model.loseRandom(this.lossTable[this.page - 1]);
+		if(won) {
+			this.total = 0;
+		}
 		var line = "Battle " + this.battle + " page " + this.page + ": " + note;
 		if(lost > 0) {
 			line += " | lost " + lost + " slot" + (lost > 1 ? "s" : "");
@@ -142096,7 +142113,7 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 			this.page = 1;
 		} else if(this.page >= this.pages) {
 			this.dead = true;
-			line += " | RUN OVER (failed page 5)";
+			line += " | RUN OVER (missed the goal on page 5)";
 		} else {
 			this.page++;
 		}
@@ -142114,10 +142131,11 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 			this.say("Run is over. Press R to restart.");
 			return;
 		}
-		if(s >= this.target) {
-			this.finishPage(true,w.toUpperCase() + " scores " + s + ", target hit: BATTLE WON");
+		this.total += s;
+		if(this.total >= this.target) {
+			this.finishPage(true,w.toUpperCase() + " +" + s + " = " + this.total + "/" + this.target + ": BATTLE WON");
 		} else {
-			this.finishPage(false,w.toUpperCase() + " scores " + s + " (target " + this.target + ")");
+			this.finishPage(false,w.toUpperCase() + " +" + s + " = " + this.total + "/" + this.target);
 		}
 	}
 	,failPage: function() {
@@ -142143,7 +142161,7 @@ playtests_PagesState.prototype = $extend(playtests_GridScene.prototype,{
 			_g.push(this.log[i]);
 		}
 		var shown = _g;
-		this.status.set_text("Battle " + this.battle + "  |  Page " + this.page + " / " + this.pages + "  |  Target " + this.target + "  |  Slots " + this.model.liveCount() + "/" + this.model.size * this.model.size + (this.dead ? "  |  RUN OVER" : "") + "\n" + shown.join("\n"));
+		this.status.set_text("Battle " + this.battle + "  |  Page " + this.page + " / " + this.pages + "  |  Goal " + this.total + " / " + this.target + "  |  Slots " + this.model.liveCount() + "/" + this.model.size * this.model.size + (this.dead ? "  |  RUN OVER" : "") + "\n" + shown.join("\n"));
 	}
 	,status: null
 	,create: function() {
