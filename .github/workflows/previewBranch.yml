@@ -1,0 +1,55 @@
+name: Build PR preview
+
+# Builds the HTML5 game for a pull request (same steps as toPages.yml) and pushes only the
+# static output to the branch preview/<pr-branch>, so Vercel's Git integration can serve it
+# as a Preview deployment with no build step. Does not touch gh-pages or main.
+
+permissions:
+  contents: write
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: preview-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Fork PRs get a read-only token, so only build PRs from this repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.3
+
+      - name: Install the csHxUtils library
+        run: |
+          git clone https://github.com/CharcoalStyles/csHxUtils.git "$RUNNER_TEMP/csHxUtils"
+          cd "$GITHUB_WORKSPACE/source/"
+          mkdir csHxUtils
+          cp -r "$RUNNER_TEMP"/csHxUtils/csHxUtils/* ./csHxUtils
+          haxelib git csHxUtils https://github.com/CharcoalStyles/csHxUtils.git
+
+      - name: Install Haxelib libraries
+        run: |
+          haxelib install lime
+          haxelib install openfl
+          haxelib install flixel
+          haxelib install flixel-addons
+          haxelib install hscript
+
+      - name: Build the HTML5 version
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          haxelib run lime build html5
+
+      - name: Publish to the preview branch
+        uses: JamesIves/github-pages-deploy-action@4.1.1
+        with:
+          branch: preview/${{ github.head_ref }}
+          folder: export/html5/bin
+          commit-message: Preview build for ${{ github.event.pull_request.head.sha }}
