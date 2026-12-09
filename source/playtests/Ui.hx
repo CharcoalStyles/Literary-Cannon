@@ -13,6 +13,9 @@ class Btn extends FlxSpriteGroup
 	var h:Int;
 	var cb:() -> Void;
 
+	/** Toggle look: green when on. **/
+	public var on:Bool = false;
+
 	public function new(x:Float, y:Float, w:Int, h:Int, label:String, cb:() -> Void)
 	{
 		super(x, y);
@@ -29,6 +32,9 @@ class Btn extends FlxSpriteGroup
 		add(t);
 	}
 
+	public function setCb(f:() -> Void)
+		cb = f;
+
 	function over():Bool
 		return FlxG.mouse.x >= x && FlxG.mouse.x <= x + w && FlxG.mouse.y >= y && FlxG.mouse.y <= y + h;
 
@@ -36,8 +42,8 @@ class Btn extends FlxSpriteGroup
 	{
 		super.update(elapsed);
 		var o = over();
-		bg.color = o ? 0xff5c7fa8 : 0xff3a506b;
-		if (o && FlxG.mouse.justPressed)
+		bg.color = on ? (o ? 0xff3fa36b : 0xff2e8b57) : (o ? 0xff5c7fa8 : 0xff3a506b);
+		if (o && FlxG.mouse.justPressed && cb != null)
 			cb();
 	}
 }

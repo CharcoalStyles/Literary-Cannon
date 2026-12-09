@@ -129,7 +129,7 @@ class GridScene extends FlxState
 		if (FlxG.keys.justPressed.BACKSPACE)
 			view.clearPath();
 		var w = view.word();
-		var tag = w.length == 0 ? "" : (w.length < minLen ? "  (too short)" : (gs.dictionary.exists(w) ? "  (word!)  " + view.score() : "  (not a word)"));
+		var tag = w.length == 0 ? "" : (w.length < minLen ? "  (too short)" : (gs.dictionary.exists(w) ? "  (word!)  " + view.scoreText() : "  (not a word)"));
 		preview.text = w.toUpperCase() + tag;
 	}
 }

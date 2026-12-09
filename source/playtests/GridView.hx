@@ -11,6 +11,8 @@ class GridView extends FlxGroup
 	public var model:GridModel;
 	public var path:Array<Int> = [];
 	public var diagonals:Bool = true;
+	/** false: a multiplier multiplies its own tile. true: multipliers on the Path multiply the whole word total. **/
+	public var multWord:Bool = false;
 
 	var ox:Float;
 	var oy:Float;
@@ -76,12 +78,34 @@ class GridView extends FlxGroup
 	public function word():String
 		return [for (i in path) model.slots[i].letter].join("");
 
+	function sumAndMult():{sum:Int, mult:Int}
+	{
+		var sum = 0;
+		var mult = 1;
+		for (i in path)
+		{
+			var sl = model.slots[i];
+			if (multWord)
+			{
+				sum += sl.base();
+				mult *= sl.mult;
+			}
+			else
+				sum += sl.value();
+		}
+		return {sum: sum, mult: mult};
+	}
+
 	public function score():Int
 	{
-		var s = 0;
-		for (i in path)
-			s += model.slots[i].value();
-		return s;
+		var r = sumAndMult();
+		return r.sum * r.mult;
+	}
+
+	public function scoreText():String
+	{
+		var r = sumAndMult();
+		return r.mult > 1 ? r.sum + " x" + r.mult + " = " + (r.sum * r.mult) : Std.string(r.sum);
 	}
 
 	public function refresh()
@@ -101,7 +125,7 @@ class GridView extends FlxGroup
 			}
 			bg.color = n == path.length - 1 && n >= 0 ? 0xff5aa8ff : (n >= 0 ? 0xff9fd3ff : (s.mult > 1 ? 0xffffb060 : (s.special ? 0xffffe27a : 0xfffff0f0)));
 			letters[i].text = s.letter.toUpperCase();
-			var v = s.value();
+			var v = multWord ? s.base() : s.value();
 			pts[i].text = (s.mult > 1 ? "x" + s.mult + " " : "") + (s.bonus > 0 ? "+" + s.bonus + " " : "") + v;
 			orders[i].text = n >= 0 ? Std.string(n + 1) : "";
 		}

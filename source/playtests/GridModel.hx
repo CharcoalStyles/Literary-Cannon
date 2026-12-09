@@ -15,8 +15,12 @@ class Slot
 
 	public function new() {}
 
+	public function base():Int
+		return points + bonus;
+
+	/** Tile value with its own multiplier applied (tile mode). **/
 	public function value():Int
-		return (points + bonus) * mult;
+		return base() * mult;
 }
 
 /** Pure data: a size x size grid of slots, adjacency and loss/repair. No rendering. **/
