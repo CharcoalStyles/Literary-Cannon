@@ -88,7 +88,6 @@ class RackGridState extends FlxState
 	static var dict:RackGridDictionary;
 
 	// layout (the window is 1920x1080)
-	static inline var CELL = 150;
 	static inline var GAP = 10;
 	static inline var GX = 470;
 	static inline var GY = 150;
@@ -96,6 +95,8 @@ class RackGridState extends FlxState
 	static inline var RACK_GAP = 14;
 	static inline var RACK_Y = 880;
 
+	/** Slot size, worked out from the grid size so the grid always fits the same area. **/
+	var cell:Int = 150;
 	var model:RackGridModel;
 	var phase:Phase = Idle;
 
@@ -127,6 +128,9 @@ class RackGridState extends FlxState
 	var fireBtn:RgButton;
 	var modeBtn:RgButton;
 	var previewBtn:RgButton;
+	var discardBtn:RgButton;
+	var gridLabel:FlxText;
+	var wordLabel:FlxText;
 
 	// end overlay
 	var overlay:FlxGroup;
@@ -153,22 +157,23 @@ class RackGridState extends FlxState
 		if (dict == null)
 			dict = new RackGridDictionary(FlxG.plugins.get(GlobalState).wordList);
 		model = new RackGridModel(dict);
+		cell = Std.int((630 - GAP * (model.size - 1)) / model.size);
 
 		titleText = text(40, 24, 900, "Rack + Grid prototype", 36, 0xffffd24a);
-		hintText = text(40, 1040, 1500, "Click a rack tile, then a slot (or drag it); click a placed tile to move or swap it. Order does not matter. Space or Enter fires, and skips the reveal. Esc leaves.", 20, 0xff8da0b3);
+		hintText = text(40, 1040, 1840, "Click a rack tile, then a slot (or drag it); click a placed tile to move or swap it. D discards the selected rack tile. Words run along rows and columns only. Space or Enter fires, and skips the reveal. Esc leaves.", 18, 0xff8da0b3);
 
 		// slots
 		for (i in 0...model.size * model.size)
 		{
 			var s = new FlxSprite(slotX(i), slotY(i));
-			s.makeGraphic(CELL, CELL, 0xffffffff);
+			s.makeGraphic(cell, cell, 0xffffffff);
 			s.color = 0xff2c3550;
 			add(s);
 			slotBgs.push(s);
 		}
 		for (i in 0...model.size * model.size)
 		{
-			var v = new TileView(CELL);
+			var v = new TileView(cell);
 			v.setPosition(slotX(i), slotY(i));
 			v.visible = false;
 			add(v);
@@ -185,21 +190,29 @@ class RackGridState extends FlxState
 
 		// left panel
 		bagText = text(40, 170, 380, "", 26, 0xffffffff);
-		modeBtn = new RgButton(40, 420, 380, 70, "", 24, 0xff3a506b, 0xff5c7fa8, () ->
+		gridLabel = text(40, 408, 240, "", 24, 0xffffffff);
+		add(new RgButton(290, 400, 60, 54, "-", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(0, -1)));
+		add(new RgButton(360, 400, 60, 54, "+", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(0, 1)));
+		wordLabel = text(40, 468, 240, "", 24, 0xffffffff);
+		add(new RgButton(290, 460, 60, 54, "-", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(1, -1)));
+		add(new RgButton(360, 460, 60, 54, "+", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(1, 1)));
+		modeBtn = new RgButton(40, 535, 380, 64, "", 22, 0xff3a506b, 0xff5c7fa8, () ->
 		{
 			autoFill = !autoFill;
 			refreshButtons();
 		});
 		add(modeBtn);
-		previewBtn = new RgButton(40, 505, 380, 70, "", 24, 0xff3a506b, 0xff5c7fa8, () ->
+		previewBtn = new RgButton(40, 609, 380, 64, "", 22, 0xff3a506b, 0xff5c7fa8, () ->
 		{
 			preview = !preview;
 			refreshButtons();
 			syncPreview();
 		});
 		add(previewBtn);
-		add(new RgButton(40, 590, 380, 70, "Restart battle", 24, 0xff3a506b, 0xff5c7fa8, restart));
-		add(new RgButton(40, 675, 380, 70, "Main menu", 24, 0xff3a506b, 0xff5c7fa8, () -> FlxG.switchState(() -> new MainMenuState())));
+		add(new RgButton(40, 683, 380, 64, "Restart battle", 22, 0xff3a506b, 0xff5c7fa8, restart));
+		add(new RgButton(40, 757, 380, 64, "Main menu", 22, 0xff3a506b, 0xff5c7fa8, () -> FlxG.switchState(() -> new MainMenuState())));
+		discardBtn = new RgButton(40, 900, 260, 100, "", 24, 0xff7a4a8a, 0xffa064b4, discardSelected);
+		add(discardBtn);
 
 		// right panel
 		statusText = text(1200, 150, 640, "", 30, 0xffffffff);
@@ -261,15 +274,15 @@ class RackGridState extends FlxState
 
 	// ---- layout helpers ----
 	function slotX(i:Int):Float
-		return GX + (i % model.size) * (CELL + GAP);
+		return GX + (i % model.size) * (cell + GAP);
 
 	function slotY(i:Int):Float
-		return GY + Std.int(i / model.size) * (CELL + GAP);
+		return GY + Std.int(i / model.size) * (cell + GAP);
 
 	function rackX(i:Int):Float
 	{
 		var total = model.rack.length * RACK_TILE + (model.rack.length - 1) * RACK_GAP;
-		return GX + (model.size * (CELL + GAP) - GAP) / 2 - total / 2 + i * (RACK_TILE + RACK_GAP);
+		return GX + (model.size * (cell + GAP) - GAP) / 2 - total / 2 + i * (RACK_TILE + RACK_GAP);
 	}
 
 	function hit():Null<PickFrom>
@@ -277,7 +290,7 @@ class RackGridState extends FlxState
 		var mx = FlxG.mouse.x;
 		var my = FlxG.mouse.y;
 		for (i in 0...model.slots.length)
-			if (mx >= slotX(i) && mx <= slotX(i) + CELL && my >= slotY(i) && my <= slotY(i) + CELL)
+			if (mx >= slotX(i) && mx <= slotX(i) + cell && my >= slotY(i) && my <= slotY(i) + cell)
 				return Grid(i);
 		for (i in 0...model.rack.length)
 			if (mx >= rackX(i) && mx <= rackX(i) + RACK_TILE && my >= RACK_Y && my <= RACK_Y + RACK_TILE)
@@ -306,6 +319,7 @@ class RackGridState extends FlxState
 			v.setSelected(false);
 		for (v in rackViews)
 			v.setSelected(false);
+		refreshDiscard();
 		if (selected != null)
 			switch (selected)
 			{
@@ -324,8 +338,47 @@ class RackGridState extends FlxState
 		bagText.text = 'Bag: ${model.bag.length} tiles\nDiscard: ${model.discard.length}\nRack vowels: ${model.rackVowels()} (min ${RackGridConfig.minRackVowels})\nGrid: ${model.placedCount()} / ${model.slots.length} placed';
 		var empty = model.emptySlotCount();
 		fireBtn.enabled = phase == Idle;
+		refreshDiscard();
 		fireBtn.label.size = autoFill && empty > 0 && phase == Idle ? 48 : 72;
 		fireBtn.setText(autoFill && empty > 0 && phase == Idle ? "FIRE NOW!\n(auto-fills " + Std.int(Math.min(empty, rackCount())) + " slots)" : "FIRE NOW!");
+	}
+
+	function refreshDiscard()
+	{
+		var onRack = selected != null && switch (selected)
+		{
+			case Rack(_): true;
+			default: false;
+		};
+		discardBtn.enabled = phase == Idle && onRack && model.discardsLeft > 0;
+		discardBtn.setText("Discard tile (D)\n" + model.discardsLeft + " left this page");
+	}
+
+	function discardSelected()
+	{
+		if (phase != Idle || selected == null)
+			return;
+		switch (selected)
+		{
+			case Rack(i):
+				if (model.discardFromRack(i))
+				{
+					selected = null;
+					syncAll();
+					pop(rackViews[i]);
+				}
+			default:
+		}
+	}
+
+	/** which 0: grid size, 1: minimum word length. Applies by starting a fresh battle with the new setting. **/
+	function changeSetting(which:Int, d:Int)
+	{
+		if (which == 0)
+			RackGridConfig.gridSize = Std.int(Math.max(3, Math.min(6, RackGridConfig.gridSize + d)));
+		else
+			RackGridConfig.minWordLength = Std.int(Math.max(3, Math.min(6, RackGridConfig.minWordLength + d)));
+		FlxG.switchState(() -> new RackGridState());
 	}
 
 	function rackCount():Int
@@ -350,6 +403,8 @@ class RackGridState extends FlxState
 
 	function refreshButtons()
 	{
+		gridLabel.text = "Grid size: " + RackGridConfig.gridSize + " x " + RackGridConfig.gridSize;
+		wordLabel.text = "Min word: " + RackGridConfig.minWordLength + " letters";
 		modeBtn.setText("Fire: " + (autoFill ? "auto-fill empty slots" : "score grid as it stands"));
 		previewBtn.setText("Live preview: " + (preview ? "on" : "off"));
 		syncHud();
@@ -386,6 +441,8 @@ class RackGridState extends FlxState
 				handleInput();
 				if (FlxG.keys.justPressed.SPACE || FlxG.keys.justPressed.ENTER)
 					fire();
+				if (FlxG.keys.justPressed.D)
+					discardSelected();
 			case Flurry:
 				if (skipPressed())
 					finishRevealNow();

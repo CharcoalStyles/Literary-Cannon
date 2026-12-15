@@ -37,11 +37,8 @@ class RackGridConfig
 	/** Tiles in the rack. A placed tile is refilled from the bag straight away. **/
 	public static var rackSize:Int = 7;
 
-	/** Words may run through diagonal neighbours. **/
-	public static var diagonals:Bool = true;
-
 	// ---- Words ----
-	/** Shortest word that scores. **/
+	/** Words are unbroken runs of tiles along a row (left to right) or column (top to bottom). Shortest word that scores (also adjustable in game, 3 to 6). **/
 	public static var minWordLength:Int = 3;
 
 	// ---- Bag and letter distribution ----
@@ -87,9 +84,11 @@ class RackGridConfig
 	/** Pages (attempts) in a battle. Page scores add up toward one target. **/
 	public static var pagesPerBattle:Int = 3;
 
-	/** Total score needed within the pages to win. A full 4x4 grid finds hundreds of words with the big dictionary, so scores run into the thousands.
-	 * Rough read from tools/rackgrid: random placement averages about 2,200 a page, careful placement about 9,000. **/
-	public static var targetScore:Int = 8000;
+	/** Total score needed within the pages to win. Retune after changing grid size or word length. **/
+	public static var targetScore:Int = 220;
+
+	/** Rack discards allowed per page (a discard sends a rack tile away and draws a replacement). **/
+	public static var discardsPerPage:Int = 3;
 
 	// ---- Fire ----
 	/** true: Fire fills empty slots from the rack (left to right, into slots top to bottom, left to right) and scores. false: scores the grid as it stands. The player can flip this in game. **/

@@ -48,6 +48,7 @@ class RackGridModel
 	public var total:Int = 0;
 	public var target:Int;
 	public var state:BattleState = Placing;
+	public var discardsLeft:Int = 0;
 
 	public function new(dict:RackGridDictionary)
 	{
@@ -64,6 +65,7 @@ class RackGridModel
 		page = 1;
 		total = 0;
 		state = Placing;
+		discardsLeft = RackGridConfig.discardsPerPage;
 		slots = [for (i in 0...size * size) new Slot()];
 		discard = [];
 		bag = buildBag();
@@ -149,6 +151,18 @@ class RackGridModel
 			rack[i] = draw(deficit > 0 && left <= deficit);
 			left--;
 		}
+	}
+
+	/** Send a rack tile to the discard and draw a replacement. Limited per page. **/
+	public function discardFromRack(rackIdx:Int):Bool
+	{
+		if (state != Placing || discardsLeft <= 0 || rack[rackIdx] == null)
+			return false;
+		discard.push(rack[rackIdx]);
+		rack[rackIdx] = null;
+		discardsLeft--;
+		refillRack();
+		return true;
 	}
 
 	// ---- placing ----
@@ -252,5 +266,6 @@ class RackGridModel
 			state = Lost;
 		else
 			page++;
+		discardsLeft = RackGridConfig.discardsPerPage;
 	}
 }
