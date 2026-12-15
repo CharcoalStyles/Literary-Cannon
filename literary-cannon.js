@@ -89878,7 +89878,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 611203;
+	this.version = 453217;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -141603,6 +141603,7 @@ rackgrid_Slot.prototype = {
 	,__class__: rackgrid_Slot
 };
 var rackgrid_RackGridModel = function(dict) {
+	this.discardsLeft = 0;
 	this.state = rackgrid_BattleState.Placing;
 	this.total = 0;
 	this.page = 1;
@@ -141637,6 +141638,7 @@ rackgrid_RackGridModel.prototype = {
 	,total: null
 	,target: null
 	,state: null
+	,discardsLeft: null
 	,newBattle: function() {
 		this.size = rackgrid_RackGridConfig.gridSize;
 		this.pages = rackgrid_RackGridConfig.pagesPerBattle;
@@ -141644,6 +141646,7 @@ rackgrid_RackGridModel.prototype = {
 		this.page = 1;
 		this.total = 0;
 		this.state = rackgrid_BattleState.Placing;
+		this.discardsLeft = rackgrid_RackGridConfig.discardsPerPage;
 		var _g = [];
 		var _g1 = 0;
 		var _g2 = this.size * this.size;
@@ -141753,6 +141756,16 @@ rackgrid_RackGridModel.prototype = {
 			this.rack[i] = this.draw(deficit > 0 && left <= deficit);
 			--left;
 		}
+	}
+	,discardFromRack: function(rackIdx) {
+		if(this.state != rackgrid_BattleState.Placing || this.discardsLeft <= 0 || this.rack[rackIdx] == null) {
+			return false;
+		}
+		this.discard.push(this.rack[rackIdx]);
+		this.rack[rackIdx] = null;
+		this.discardsLeft--;
+		this.refillRack();
+		return true;
 	}
 	,placeFromRack: function(rackIdx,slotIdx) {
 		var s = this.slots[slotIdx];
@@ -141890,6 +141903,7 @@ rackgrid_RackGridModel.prototype = {
 		} else {
 			this.page++;
 		}
+		this.discardsLeft = rackgrid_RackGridConfig.discardsPerPage;
 	}
 	,__class__: rackgrid_RackGridModel
 };
@@ -141976,6 +141990,7 @@ var rackgrid_RackGridState = function() {
 	this.gridViews = [];
 	this.slotBgs = [];
 	this.phase = rackgrid__$RackGridState_Phase.Idle;
+	this.cell = 150;
 	flixel_FlxState.call(this);
 };
 $hxClasses["rackgrid.RackGridState"] = rackgrid_RackGridState;
@@ -141983,7 +141998,8 @@ rackgrid_RackGridState.__name__ = "rackgrid.RackGridState";
 rackgrid_RackGridState.dict = null;
 rackgrid_RackGridState.__super__ = flixel_FlxState;
 rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
-	model: null
+	cell: null
+	,model: null
 	,phase: null
 	,slotBgs: null
 	,gridViews: null
@@ -142010,6 +142026,9 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 	,fireBtn: null
 	,modeBtn: null
 	,previewBtn: null
+	,discardBtn: null
+	,gridLabel: null
+	,wordLabel: null
 	,overlay: null
 	,overText: null
 	,overSub: null
@@ -142031,14 +142050,15 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			rackgrid_RackGridState.dict = new rackgrid_RackGridDictionary(flixel_FlxG.plugins.get(utils_GlobalState).wordList);
 		}
 		this.model = new rackgrid_RackGridModel(rackgrid_RackGridState.dict);
+		this.cell = (630 - 10 * (this.model.size - 1)) / this.model.size | 0;
 		this.titleText = this.text(40,24,900,"Rack + Grid prototype",36,-11702);
-		this.hintText = this.text(40,1040,1500,"Click a rack tile, then a slot (or drag it); click a placed tile to move or swap it. Order does not matter. Space or Enter fires, and skips the reveal. Esc leaves.",20,-7495501);
+		this.hintText = this.text(40,1040,1840,"Click a rack tile, then a slot (or drag it); click a placed tile to move or swap it. D discards the selected rack tile. Words run along rows and columns only. Space or Enter fires, and skips the reveal. Esc leaves.",18,-7495501);
 		var _g = 0;
 		var _g1 = this.model.size * this.model.size;
 		while(_g < _g1) {
 			var i = _g++;
 			var s = new flixel_FlxSprite(this.slotX(i),this.slotY(i));
-			s.makeGraphic(150,150,-1);
+			s.makeGraphic(this.cell,this.cell,-1);
 			s.set_color(-13879984);
 			this.add(s);
 			this.slotBgs.push(s);
@@ -142047,7 +142067,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		var _g1 = this.model.size * this.model.size;
 		while(_g < _g1) {
 			var i = _g++;
-			var v = new rackgrid_TileView(150);
+			var v = new rackgrid_TileView(this.cell);
 			v.setPosition(this.slotX(i),this.slotY(i));
 			v.set_visible(false);
 			this.add(v);
@@ -142064,19 +142084,33 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			this.rackViews.push(v);
 		}
 		this.bagText = this.text(40,170,380,"",26,-1);
-		this.modeBtn = new rackgrid__$RackGridState_RgButton(40,420,380,70,"",24,-12955541,-10715224,function() {
+		this.gridLabel = this.text(40,408,240,"",24,-1);
+		this.add(new rackgrid__$RackGridState_RgButton(290,400,60,54,"-",28,-12955541,-10715224,function() {
+			_gthis.changeSetting(0,-1);
+		}));
+		this.add(new rackgrid__$RackGridState_RgButton(360,400,60,54,"+",28,-12955541,-10715224,function() {
+			_gthis.changeSetting(0,1);
+		}));
+		this.wordLabel = this.text(40,468,240,"",24,-1);
+		this.add(new rackgrid__$RackGridState_RgButton(290,460,60,54,"-",28,-12955541,-10715224,function() {
+			_gthis.changeSetting(1,-1);
+		}));
+		this.add(new rackgrid__$RackGridState_RgButton(360,460,60,54,"+",28,-12955541,-10715224,function() {
+			_gthis.changeSetting(1,1);
+		}));
+		this.modeBtn = new rackgrid__$RackGridState_RgButton(40,535,380,64,"",22,-12955541,-10715224,function() {
 			_gthis.autoFill = !_gthis.autoFill;
 			_gthis.refreshButtons();
 		});
 		this.add(this.modeBtn);
-		this.previewBtn = new rackgrid__$RackGridState_RgButton(40,505,380,70,"",24,-12955541,-10715224,function() {
+		this.previewBtn = new rackgrid__$RackGridState_RgButton(40,609,380,64,"",22,-12955541,-10715224,function() {
 			_gthis.preview = !_gthis.preview;
 			_gthis.refreshButtons();
 			_gthis.syncPreview();
 		});
 		this.add(this.previewBtn);
-		this.add(new rackgrid__$RackGridState_RgButton(40,590,380,70,"Restart battle",24,-12955541,-10715224,$bind(this,this.restart)));
-		this.add(new rackgrid__$RackGridState_RgButton(40,675,380,70,"Main menu",24,-12955541,-10715224,function() {
+		this.add(new rackgrid__$RackGridState_RgButton(40,683,380,64,"Restart battle",22,-12955541,-10715224,$bind(this,this.restart)));
+		this.add(new rackgrid__$RackGridState_RgButton(40,757,380,64,"Main menu",22,-12955541,-10715224,function() {
 			var nextState = flixel_util_typeLimit_NextState.fromMaker(function() {
 				return new states_MainMenuState();
 			});
@@ -142090,6 +142124,8 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 				}
 			});
 		}));
+		this.discardBtn = new rackgrid__$RackGridState_RgButton(40,900,260,100,"",24,-8762742,-6265676,$bind(this,this.discardSelected));
+		this.add(this.discardBtn);
 		this.statusText = this.text(1200,150,640,"",30,-1);
 		this.barBg = new flixel_FlxSprite(1200,260);
 		this.barBg.makeGraphic(640,26,-1);
@@ -142153,14 +142189,14 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		return t;
 	}
 	,slotX: function(i) {
-		return 470 + i % this.model.size * 160;
+		return 470 + i % this.model.size * (this.cell + 10);
 	}
 	,slotY: function(i) {
-		return 150 + (i / this.model.size | 0) * 160;
+		return 150 + (i / this.model.size | 0) * (this.cell + 10);
 	}
 	,rackX: function(i) {
 		var total = this.model.rack.length * 120 + (this.model.rack.length - 1) * 14;
-		return 470 + (this.model.size * 160 - 10) / 2 - total / 2 + i * 134;
+		return 470 + (this.model.size * (this.cell + 10) - 10) / 2 - total / 2 + i * 134;
 	}
 	,hit: function() {
 		var mx = flixel_FlxG.mouse.x;
@@ -142169,7 +142205,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		var _g1 = this.model.slots.length;
 		while(_g < _g1) {
 			var i = _g++;
-			if(mx >= this.slotX(i) && mx <= this.slotX(i) + 150 && my >= this.slotY(i) && my <= this.slotY(i) + 150) {
+			if(mx >= this.slotX(i) && mx <= this.slotX(i) + this.cell && my >= this.slotY(i) && my <= this.slotY(i) + this.cell) {
 				return rackgrid__$RackGridState_PickFrom.Grid(i);
 			}
 		}
@@ -142216,6 +142252,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			++_g;
 			v.setSelected(false);
 		}
+		this.refreshDiscard();
 		if(this.selected != null) {
 			var _g = this.selected;
 			switch(_g._hx_index) {
@@ -142237,8 +142274,62 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.bagText.set_text("Bag: " + this.model.bag.length + " tiles\nDiscard: " + this.model.discard.length + "\nRack vowels: " + this.model.rackVowels() + " (min " + rackgrid_RackGridConfig.minRackVowels + ")\nGrid: " + this.model.placedCount() + " / " + this.model.slots.length + " placed");
 		var empty = this.model.emptySlotCount();
 		this.fireBtn.enabled = this.phase == rackgrid__$RackGridState_Phase.Idle;
+		this.refreshDiscard();
 		this.fireBtn.label.set_size(this.autoFill && empty > 0 && this.phase == rackgrid__$RackGridState_Phase.Idle ? 48 : 72);
 		this.fireBtn.setText(this.autoFill && empty > 0 && this.phase == rackgrid__$RackGridState_Phase.Idle ? "FIRE NOW!\n(auto-fills " + (Math.min(empty,this.rackCount()) | 0) + " slots)" : "FIRE NOW!");
+	}
+	,refreshDiscard: function() {
+		var onRack;
+		if(this.selected != null) {
+			var _g = this.selected;
+			if(_g == null) {
+				onRack = false;
+			} else if(_g._hx_index == 0) {
+				var _g1 = _g.i;
+				onRack = true;
+			} else {
+				onRack = false;
+			}
+		} else {
+			onRack = false;
+		}
+		this.discardBtn.enabled = this.phase == rackgrid__$RackGridState_Phase.Idle && onRack && this.model.discardsLeft > 0;
+		this.discardBtn.setText("Discard tile (D)\n" + this.model.discardsLeft + " left this page");
+	}
+	,discardSelected: function() {
+		if(this.phase != rackgrid__$RackGridState_Phase.Idle || this.selected == null) {
+			return;
+		}
+		var _g = this.selected;
+		if(_g != null) {
+			if(_g._hx_index == 0) {
+				var i = _g.i;
+				if(this.model.discardFromRack(i)) {
+					this.selected = null;
+					this.syncAll();
+					this.pop(this.rackViews[i]);
+				}
+			}
+		}
+	}
+	,changeSetting: function(which,d) {
+		if(which == 0) {
+			rackgrid_RackGridConfig.gridSize = Math.max(3,Math.min(6,rackgrid_RackGridConfig.gridSize + d)) | 0;
+		} else {
+			rackgrid_RackGridConfig.minWordLength = Math.max(3,Math.min(6,rackgrid_RackGridConfig.minWordLength + d)) | 0;
+		}
+		var nextState = flixel_util_typeLimit_NextState.fromMaker(function() {
+			return new rackgrid_RackGridState();
+		});
+		var stateOnCall = flixel_FlxG.game._state;
+		flixel_FlxG.game._state.startOutro(function() {
+			if(flixel_FlxG.game._state == stateOnCall) {
+				flixel_FlxG.game._nextState = nextState;
+			} else {
+				var _this = flixel_FlxG.log;
+				_this.advanced("`onOutroComplete` was called after the state was switched. This will be ignored",_this.styles.warning,true,{ fileName : "flixel/FlxG.hx", lineNumber : 387, className : "flixel.FlxG", methodName : "switchState"});
+			}
+		});
 	}
 	,rackCount: function() {
 		var n = 0;
@@ -142262,6 +142353,8 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.previewText.set_text("Grid as it stands: " + r.words.length + " words, " + r.total + " points");
 	}
 	,refreshButtons: function() {
+		this.gridLabel.set_text("Grid size: " + rackgrid_RackGridConfig.gridSize + " x " + rackgrid_RackGridConfig.gridSize);
+		this.wordLabel.set_text("Min word: " + rackgrid_RackGridConfig.minWordLength + " letters");
 		this.modeBtn.setText("Fire: " + (this.autoFill ? "auto-fill empty slots" : "score grid as it stands"));
 		this.previewBtn.setText("Live preview: " + (this.preview ? "on" : "off"));
 		this.syncHud();
@@ -142316,6 +142409,10 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			}
 			if(tmp) {
 				this.fire();
+			}
+			var _this = flixel_FlxG.keys.justPressed;
+			if(_this.keyManager.checkStatusUnsafe(68,_this.status)) {
+				this.discardSelected();
 			}
 			break;
 		case 1:
@@ -142796,31 +142893,6 @@ rackgrid_TileView.prototype = $extend(flixel_group_FlxTypedSpriteGroup.prototype
 var rackgrid_WordFinder = function() { };
 $hxClasses["rackgrid.WordFinder"] = rackgrid_WordFinder;
 rackgrid_WordFinder.__name__ = "rackgrid.WordFinder";
-rackgrid_WordFinder.neighbours = function(size,i,diagonals) {
-	var out = [];
-	var c = i % size;
-	var r = i / size | 0;
-	var _g = -1;
-	while(_g < 2) {
-		var dr = _g++;
-		var _g1 = -1;
-		while(_g1 < 2) {
-			var dc = _g1++;
-			if(dr == 0 && dc == 0) {
-				continue;
-			}
-			if(!diagonals && dr != 0 && dc != 0) {
-				continue;
-			}
-			var nc = c + dc;
-			var nr = r + dr;
-			if(nc >= 0 && nc < size && nr >= 0 && nr < size) {
-				out.push(nr * size + nc);
-			}
-		}
-	}
-	return out;
-};
 rackgrid_WordFinder.lengthBonusFor = function(len) {
 	var t = rackgrid_RackGridConfig.lengthBonus;
 	if(len < t.length) {
@@ -142861,57 +142933,73 @@ rackgrid_WordFinder.scorePath = function(tiles,path) {
 };
 rackgrid_WordFinder.find = function(tiles,size,dict) {
 	var best_h = Object.create(null);
-	var _g = [];
-	var _g1 = 0;
-	var _g2 = size * size;
-	while(_g1 < _g2) {
-		var i = _g1++;
-		_g.push(rackgrid_WordFinder.neighbours(size,i,rackgrid_RackGridConfig.diagonals));
-	}
-	var nb = _g;
-	var _g = [];
-	var _g1 = 0;
-	var _g2 = size * size;
-	while(_g1 < _g2) {
-		var i = _g1++;
-		_g.push(false);
-	}
-	var used = _g;
-	var path = [];
-	var walk = null;
-	walk = function(i,prefix) {
-		var w = prefix + tiles[i].letter;
-		if(!dict.hasPrefix(w)) {
-			return;
-		}
-		used[i] = true;
-		path.push(i);
-		if(path.length >= rackgrid_RackGridConfig.minWordLength && dict.exists(w)) {
-			var f = rackgrid_WordFinder.scorePath(tiles,path);
-			var old = best_h[w];
-			if(old == null || f.score > old.score) {
-				best_h[w] = f;
+	var minLen = rackgrid_RackGridConfig.minWordLength;
+	var line = function(idx) {
+		var i = 0;
+		while(i < idx.length) {
+			if(tiles[idx[i]] == null) {
+				++i;
+				continue;
 			}
-		}
-		var _g = 0;
-		var _g1 = nb[i];
-		while(_g < _g1.length) {
-			var n = _g1[_g];
-			++_g;
-			if(!used[n] && tiles[n] != null) {
-				walk(n,w);
+			var j = i;
+			while(j < idx.length && tiles[idx[j]] != null) ++j;
+			var _g = i;
+			var _g1 = j;
+			while(_g < _g1) {
+				var a = _g++;
+				var _g2 = a + minLen;
+				var _g3 = j + 1;
+				while(_g2 < _g3) {
+					var b = _g2++;
+					var path = idx.slice(a,b);
+					var _g4 = [];
+					var _g5 = 0;
+					while(_g5 < path.length) {
+						var k = path[_g5];
+						++_g5;
+						_g4.push(tiles[k].letter);
+					}
+					var w = _g4.join("");
+					if(!dict.exists(w)) {
+						continue;
+					}
+					var f = rackgrid_WordFinder.scorePath(tiles,path);
+					var old = best_h[w];
+					if(old == null || f.score > old.score) {
+						best_h[w] = f;
+					}
+				}
 			}
+			i = j;
 		}
-		path.pop();
-		used[i] = false;
 	};
 	var _g = 0;
-	var _g1 = size * size;
+	var _g1 = size;
 	while(_g < _g1) {
-		var i = _g++;
-		if(tiles[i] != null) {
-			walk(i,"");
+		var r = _g++;
+		var line1 = line;
+		var _g2 = [];
+		var _g3 = 0;
+		var _g4 = size;
+		while(_g3 < _g4) {
+			var c = _g3++;
+			_g2.push(r * size + c);
 		}
+		line1(_g2);
+	}
+	var _g = 0;
+	var _g1 = size;
+	while(_g < _g1) {
+		var c = _g++;
+		var line1 = line;
+		var _g2 = [];
+		var _g3 = 0;
+		var _g4 = size;
+		while(_g3 < _g4) {
+			var r = _g3++;
+			_g2.push(r * size + c);
+		}
+		line1(_g2);
 	}
 	var _g = [];
 	var h = best_h;
@@ -147412,7 +147500,6 @@ openfl_utils__$internal_TouchData.__pool = new lime_utils_ObjectPool(function() 
 openfl_utils__$internal_format_amf3_AMF3Array.__meta__ = { fields : { extra : { optional : null}}};
 rackgrid_RackGridConfig.gridSize = 4;
 rackgrid_RackGridConfig.rackSize = 7;
-rackgrid_RackGridConfig.diagonals = true;
 rackgrid_RackGridConfig.minWordLength = 3;
 rackgrid_RackGridConfig.minRackVowels = 2;
 rackgrid_RackGridConfig.vowels = "aeiou";
@@ -147424,7 +147511,8 @@ rackgrid_RackGridConfig.multFactor = 2;
 rackgrid_RackGridConfig.lengthBonus = [0,0,0,0,2,5,9,14,20];
 rackgrid_RackGridConfig.lengthBonusPerExtra = 8;
 rackgrid_RackGridConfig.pagesPerBattle = 3;
-rackgrid_RackGridConfig.targetScore = 8000;
+rackgrid_RackGridConfig.targetScore = 220;
+rackgrid_RackGridConfig.discardsPerPage = 3;
 rackgrid_RackGridConfig.autoFillOnFire = true;
 rackgrid_RackGridConfig.livePreview = true;
 rackgrid_RackGridConfig.revealBigWords = 10;
@@ -147432,7 +147520,6 @@ rackgrid_RackGridConfig.revealFlurrySeconds = 1.4;
 rackgrid_RackGridConfig.revealFirstDelay = 0.6;
 rackgrid_RackGridConfig.revealMinDelay = 0.25;
 rackgrid_RackGridConfig.revealSpeedup = 0.92;
-rackgrid_RackGridState.CELL = 150;
 rackgrid_RackGridState.GAP = 10;
 rackgrid_RackGridState.GX = 470;
 rackgrid_RackGridState.GY = 150;
