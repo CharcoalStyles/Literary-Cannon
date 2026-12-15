@@ -6,6 +6,7 @@ import flixel.FlxG;
 import flixel.FlxState;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import rackgrid.RackGridState;
 import utils.GlobalState;
 
 class MainMenuState extends FlxState
@@ -38,6 +39,11 @@ class MainMenuState extends FlxState
 		mainPage.addItem("Start Game", () ->
 		{
 			FlxG.switchState(() -> new PlayState());
+		});
+
+		mainPage.addItem("Rack + Grid Prototype", () ->
+		{
+			FlxG.switchState(() -> new RackGridState());
 		});
 
 		mainPage.addItem("Settings", () ->

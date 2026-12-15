@@ -18,6 +18,7 @@ class GlobalState extends FlxBasic
 
 	public var playerDetails:PlayerDetails;
 	public var dictionary:Map<String, Bool>;
+	public var wordList:Array<String>;
 
 	public function new()
 	{
@@ -39,6 +40,7 @@ class GlobalState extends FlxBasic
 		playerDetails = new PlayerDetails("Player", 25, 25, userLetters);
 		dictionary = new Map<String, Bool>();
 		var words:Array<String> = haxe.Json.parse(Assets.getText("assets/data/words.json"));
+		wordList = words;
 		for (word in words)
 		{
 			dictionary.set(word, true);
