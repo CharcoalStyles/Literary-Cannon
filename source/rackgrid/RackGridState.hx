@@ -112,7 +112,13 @@ class RackGridState extends FlxState
 	var dragging:Bool = false;
 	var ignoreRelease:Bool = false;
 
-	var autoFill:Bool = RackGridConfig.autoFillOnFire;
+	var autoFillSetting:Bool = RackGridConfig.autoFillOnFire;
+
+	/** Auto-fill is a variant A option only. In B and C the rack tiles are never placed for the player: Fire scores the grid as it stands. **/
+	var autoFill(get, never):Bool;
+
+	function get_autoFill():Bool
+		return autoFillSetting && RackGridConfig.variant == Standard;
 	var preview:Bool = RackGridConfig.livePreview;
 
 	// text
@@ -212,7 +218,8 @@ class RackGridState extends FlxState
 		add(new RgButton(360, 568, 60, 46, "+", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(3, 1)));
 		modeBtn = new RgButton(40, 630, 380, 54, "", 20, 0xff3a506b, 0xff5c7fa8, () ->
 		{
-			autoFill = !autoFill;
+			if (RackGridConfig.variant == Standard)
+				autoFillSetting = !autoFillSetting;
 			refreshButtons();
 		});
 		add(modeBtn);
@@ -446,7 +453,8 @@ class RackGridState extends FlxState
 		specialsLabel.text = "Specials owned: " + RackGridConfig.specialsOwned;
 		pickedLabel.text = RackGridConfig.variant == Picked ? "Picked for grid: " + RackGridConfig.specialsPicked : "Picked: (variant C only)";
 		pickedLabel.color = RackGridConfig.variant == Picked ? 0xffffffff : 0xff6a7a8c;
-		modeBtn.setText("Fire: " + (autoFill ? "auto-fill empty slots" : "score grid as it stands"));
+		modeBtn.setText(RackGridConfig.variant != Standard ? "Fire: scores grid as it stands (auto-fill is A only)" : "Fire: " + (autoFill ? "auto-fill empty slots" : "score grid as it stands"));
+		modeBtn.enabled = RackGridConfig.variant == Standard;
 		previewBtn.setText("Live preview: " + (preview ? "on" : "off"));
 		syncHud();
 	}

@@ -133,7 +133,7 @@ class RackGridConfig
 	public static var discardsPerPage:Int = 3;
 
 	// ---- Fire ----
-	/** true: Fire fills empty slots from the rack (left to right, into slots top to bottom, left to right) and scores. false: scores the grid as it stands. The player can flip this in game. **/
+	/** true: Fire fills empty slots from the rack (left to right, into slots top to bottom, left to right) and scores. false: scores the grid as it stands. The player can flip this in game. Variant A only: in B and C Fire always scores the grid as it stands. **/
 	public static var autoFillOnFire:Bool = true;
 
 	/** Show a running word count and score for the grid as it stands (a playtest aid; the player can flip it). **/
