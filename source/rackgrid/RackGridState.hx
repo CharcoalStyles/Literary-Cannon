@@ -8,6 +8,7 @@ import flixel.group.FlxSpriteGroup;
 import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
+import rackgrid.RackGridConfig.Variant;
 import rackgrid.RackGridModel.BattleState;
 import rackgrid.RackGridModel.PageResult;
 import states.MainMenuState;
@@ -20,6 +21,7 @@ private enum Phase
 	Big;
 	PageEnd;
 	Over;
+	Pick;
 }
 
 private enum PickFrom
@@ -130,6 +132,9 @@ class RackGridState extends FlxState
 	var previewBtn:RgButton;
 	var discardBtn:RgButton;
 	var gridLabel:FlxText;
+	var variantLabel:FlxText;
+	var specialsLabel:FlxText;
+	var pickedLabel:FlxText;
 	var wordLabel:FlxText;
 
 	// end overlay
@@ -189,29 +194,38 @@ class RackGridState extends FlxState
 		}
 
 		// left panel
-		bagText = text(40, 170, 380, "", 26, 0xffffffff);
-		gridLabel = text(40, 408, 240, "", 24, 0xffffffff);
-		add(new RgButton(290, 400, 60, 54, "-", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(0, -1)));
-		add(new RgButton(360, 400, 60, 54, "+", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(0, 1)));
-		wordLabel = text(40, 468, 240, "", 24, 0xffffffff);
-		add(new RgButton(290, 460, 60, 54, "-", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(1, -1)));
-		add(new RgButton(360, 460, 60, 54, "+", 28, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(1, 1)));
-		modeBtn = new RgButton(40, 535, 380, 64, "", 22, 0xff3a506b, 0xff5c7fa8, () ->
+		bagText = text(40, 165, 380, "", 24, 0xffffffff);
+		variantLabel = text(40, 358, 250, "", 20, 0xffffd24a);
+		add(new RgButton(290, 352, 60, 46, "<", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(4, -1)));
+		add(new RgButton(360, 352, 60, 46, ">", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(4, 1)));
+		gridLabel = text(40, 412, 250, "", 20, 0xffffffff);
+		add(new RgButton(290, 406, 60, 46, "-", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(0, -1)));
+		add(new RgButton(360, 406, 60, 46, "+", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(0, 1)));
+		wordLabel = text(40, 466, 250, "", 20, 0xffffffff);
+		add(new RgButton(290, 460, 60, 46, "-", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(1, -1)));
+		add(new RgButton(360, 460, 60, 46, "+", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(1, 1)));
+		specialsLabel = text(40, 520, 250, "", 20, 0xffffffff);
+		add(new RgButton(290, 514, 60, 46, "-", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(2, -1)));
+		add(new RgButton(360, 514, 60, 46, "+", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(2, 1)));
+		pickedLabel = text(40, 574, 250, "", 20, 0xffffffff);
+		add(new RgButton(290, 568, 60, 46, "-", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(3, -1)));
+		add(new RgButton(360, 568, 60, 46, "+", 24, 0xff3a506b, 0xff5c7fa8, () -> changeSetting(3, 1)));
+		modeBtn = new RgButton(40, 630, 380, 54, "", 20, 0xff3a506b, 0xff5c7fa8, () ->
 		{
 			autoFill = !autoFill;
 			refreshButtons();
 		});
 		add(modeBtn);
-		previewBtn = new RgButton(40, 609, 380, 64, "", 22, 0xff3a506b, 0xff5c7fa8, () ->
+		previewBtn = new RgButton(40, 692, 380, 54, "", 20, 0xff3a506b, 0xff5c7fa8, () ->
 		{
 			preview = !preview;
 			refreshButtons();
 			syncPreview();
 		});
 		add(previewBtn);
-		add(new RgButton(40, 683, 380, 64, "Restart battle", 22, 0xff3a506b, 0xff5c7fa8, restart));
-		add(new RgButton(40, 757, 380, 64, "Main menu", 22, 0xff3a506b, 0xff5c7fa8, () -> FlxG.switchState(() -> new MainMenuState())));
-		discardBtn = new RgButton(40, 900, 260, 100, "", 24, 0xff7a4a8a, 0xffa064b4, discardSelected);
+		add(new RgButton(40, 754, 380, 54, "Restart battle", 20, 0xff3a506b, 0xff5c7fa8, restart));
+		add(new RgButton(40, 816, 380, 54, "Main menu", 20, 0xff3a506b, 0xff5c7fa8, () -> FlxG.switchState(() -> new MainMenuState())));
+		discardBtn = new RgButton(40, 910, 260, 100, "", 24, 0xff7a4a8a, 0xffa064b4, discardSelected);
 		add(discardBtn);
 
 		// right panel
@@ -257,11 +271,14 @@ class RackGridState extends FlxState
 		overlay.visible = false;
 		overlay.active = false;
 
+		buildPickOverlay();
 		add(ghost);
 		add(overlay);
+		add(pickOverlay);
 		overText.exists = true;
 		refreshButtons();
 		syncAll();
+		startPickIfNeeded();
 	}
 
 	function text(x:Float, y:Float, w:Float, s:String, size:Int, colour:Int):FlxText
@@ -304,6 +321,7 @@ class RackGridState extends FlxState
 		for (i in 0...model.slots.length)
 		{
 			gridViews[i].setTile(model.slots[i].lost ? null : model.slots[i].tile);
+			gridViews[i].setPinned(model.slots[i].pinned);
 			slotBgs[i].visible = !model.slots[i].lost;
 		}
 		for (i in 0...model.rack.length)
@@ -335,7 +353,7 @@ class RackGridState extends FlxState
 		statusText.text = 'Battle target ${model.total} / ${model.target}\nPage ${model.page} of ${model.pages}';
 		var frac = Math.min(1, model.total / model.target);
 		bar.scale.x = Math.max(0.0001, frac);
-		bagText.text = 'Bag: ${model.bag.length} tiles\nDiscard: ${model.discard.length}\nRack vowels: ${model.rackVowels()} (min ${RackGridConfig.minRackVowels})\nGrid: ${model.placedCount()} / ${model.slots.length} placed';
+		bagText.text = 'Bag: ${model.bag.length} tiles\nDiscard: ${model.discard.length}\nRack vowels: ${model.rackVowels()} (min ${RackGridConfig.minRackVowels})\nGrid: ${model.placedCount()} / ${model.slots.length} filled';
 		var empty = model.emptySlotCount();
 		fireBtn.enabled = phase == Idle;
 		refreshDiscard();
@@ -371,13 +389,27 @@ class RackGridState extends FlxState
 		}
 	}
 
-	/** which 0: grid size, 1: minimum word length. Applies by starting a fresh battle with the new setting. **/
+	/** which: 0 grid size, 1 minimum word length, 2 specials owned, 3 specials picked (variant C), 4 variant. Applies by starting a fresh battle. **/
 	function changeSetting(which:Int, d:Int)
 	{
-		if (which == 0)
-			RackGridConfig.gridSize = Std.int(Math.max(3, Math.min(6, RackGridConfig.gridSize + d)));
-		else
-			RackGridConfig.minWordLength = Std.int(Math.max(3, Math.min(6, RackGridConfig.minWordLength + d)));
+		switch (which)
+		{
+			case 0:
+				RackGridConfig.gridSize = Std.int(Math.max(3, Math.min(7, RackGridConfig.gridSize + d)));
+			case 1:
+				RackGridConfig.minWordLength = Std.int(Math.max(3, Math.min(6, RackGridConfig.minWordLength + d)));
+			case 2:
+				RackGridConfig.specialsOwned = Std.int(Math.max(0, Math.min(16, RackGridConfig.specialsOwned + d)));
+				RackGridConfig.specialsPicked = Std.int(Math.min(RackGridConfig.specialsPicked, RackGridConfig.specialsOwned));
+			case 3:
+				if (RackGridConfig.variant != Picked)
+					return;
+				RackGridConfig.specialsPicked = Std.int(Math.max(0, Math.min(RackGridConfig.specialsOwned, RackGridConfig.specialsPicked + d)));
+			default:
+				var all = [Variant.Standard, Variant.Scattered, Variant.Picked];
+				var idx = (all.indexOf(RackGridConfig.variant) + d + all.length) % all.length;
+				RackGridConfig.applyVariantDefaults(all[idx]);
+		}
 		FlxG.switchState(() -> new RackGridState());
 	}
 
@@ -403,8 +435,17 @@ class RackGridState extends FlxState
 
 	function refreshButtons()
 	{
-		gridLabel.text = "Grid size: " + RackGridConfig.gridSize + " x " + RackGridConfig.gridSize;
+		variantLabel.text = switch (RackGridConfig.variant)
+		{
+			case Standard: "A: standard";
+			case Scattered: "B: scattered specials";
+			case Picked: "C: picked specials";
+		};
+		gridLabel.text = "Grid: " + RackGridConfig.gridSize + " x " + RackGridConfig.gridSize;
 		wordLabel.text = "Min word: " + RackGridConfig.minWordLength + " letters";
+		specialsLabel.text = "Specials owned: " + RackGridConfig.specialsOwned;
+		pickedLabel.text = RackGridConfig.variant == Picked ? "Picked for grid: " + RackGridConfig.specialsPicked : "Picked: (variant C only)";
+		pickedLabel.color = RackGridConfig.variant == Picked ? 0xffffffff : 0xff6a7a8c;
 		modeBtn.setText("Fire: " + (autoFill ? "auto-fill empty slots" : "score grid as it stands"));
 		previewBtn.setText("Live preview: " + (preview ? "on" : "off"));
 		syncHud();
@@ -426,6 +467,7 @@ class RackGridState extends FlxState
 		for (i in 0...shownHits.length)
 			shownHits[i] = 0;
 		syncAll();
+		startPickIfNeeded();
 	}
 
 	// ---- input ----
@@ -460,6 +502,8 @@ class RackGridState extends FlxState
 			case Over:
 				if (FlxG.keys.justPressed.R)
 					restart();
+			case Pick:
+				handlePick();
 		}
 	}
 
@@ -484,7 +528,7 @@ class RackGridState extends FlxState
 					act(h);
 					ignoreRelease = true;
 				}
-				else if (tileAt(h) != null)
+				else if (tileAt(h) != null && !isPinned(h))
 					selected = h;
 				syncSelection();
 			}
@@ -525,6 +569,13 @@ class RackGridState extends FlxState
 		}
 	}
 
+	function isPinned(p:PickFrom):Bool
+		return switch (p)
+		{
+			case Grid(i): model.slots[i].pinned;
+			default: false;
+		}
+
 	function over(b:RgButton):Bool
 		return b.over();
 
@@ -551,7 +602,7 @@ class RackGridState extends FlxState
 					pop(gridViews[g]);
 					pop(rackViews[r]);
 				}
-				else if (model.slots[g].tile != null)
+				else if (model.slots[g].tile != null && !model.slots[g].pinned)
 					selected = target; // chose a placed tile instead
 			case [Grid(a), Grid(b)]:
 				if (a == b)
@@ -580,6 +631,109 @@ class RackGridState extends FlxState
 	{
 		v.scale.set(from, from);
 		FlxTween.tween(v.scale, {x: 1, y: 1}, 0.18, {ease: FlxEase.backOut});
+	}
+
+	// ---- variant C: pick which specials go on the grid ----
+	var pickOverlay:FlxGroup;
+	var pickViews:Array<TileView> = [];
+	var pickSel:Array<Bool> = [];
+	var pickTitle:FlxText;
+	var pickStart:RgButton;
+
+	function buildPickOverlay()
+	{
+		pickOverlay = new FlxGroup();
+		var dim = new FlxSprite(0, 0);
+		dim.makeGraphic(FlxG.width, FlxG.height, 0xff000000);
+		dim.alpha = 0.8;
+		pickOverlay.add(dim);
+		pickTitle = new FlxText(0, 200, FlxG.width, "", 44);
+		pickTitle.setFormat(null, 44, 0xffffd24a, CENTER);
+		pickOverlay.add(pickTitle);
+		var sub = new FlxText(0, 270, FlxG.width, "Picked specials are placed on random slots of the grid at the start of every page. The rest go into the bag as random draws.", 24);
+		sub.setFormat(null, 24, 0xff9fb3c8, CENTER);
+		pickOverlay.add(sub);
+		pickStart = new RgButton(FlxG.width / 2 - 200, 760, 400, 100, "Start", 40, 0xff2e8b57, 0xff3fa36b, confirmPick);
+		pickOverlay.add(pickStart);
+		pickOverlay.visible = false;
+		pickOverlay.active = false;
+	}
+
+	function startPickIfNeeded()
+	{
+		if (!model.pickPending)
+			return;
+		phase = Pick;
+		for (v in pickViews)
+			pickOverlay.remove(v, true);
+		pickViews = [];
+		pickSel = [];
+		var perRow = 8;
+		var n = model.owned.length;
+		for (i in 0...n)
+		{
+			var v = new TileView(110);
+			v.setTile(model.owned[i]);
+			var row = Std.int(i / perRow);
+			var inRow = Std.int(Math.min(perRow, n - row * perRow));
+			v.setPosition(FlxG.width / 2 - (inRow * 124 - 14) / 2 + (i % perRow) * 124, 380 + row * 140);
+			pickOverlay.add(v);
+			pickViews.push(v);
+			pickSel.push(false);
+		}
+		refreshPick();
+		pickOverlay.visible = true;
+		pickOverlay.active = true;
+	}
+
+	function pickLimit():Int
+		return Std.int(Math.min(RackGridConfig.specialsPicked, model.owned.length));
+
+	function pickCount():Int
+	{
+		var n = 0;
+		for (b in pickSel)
+			if (b)
+				n++;
+		return n;
+	}
+
+	function refreshPick()
+	{
+		for (i in 0...pickViews.length)
+			pickViews[i].setSelected(pickSel[i]);
+		pickTitle.text = "Pick " + pickLimit() + " of your " + model.owned.length + " special tiles  (" + pickCount() + " picked)";
+		pickStart.enabled = pickCount() == pickLimit();
+	}
+
+	function handlePick()
+	{
+		if (!FlxG.mouse.justPressed)
+			return;
+		for (i in 0...pickViews.length)
+		{
+			var v = pickViews[i];
+			if (FlxG.mouse.x >= v.x && FlxG.mouse.x <= v.x + 110 && FlxG.mouse.y >= v.y && FlxG.mouse.y <= v.y + 110)
+			{
+				if (pickSel[i])
+					pickSel[i] = false;
+				else if (pickCount() < pickLimit())
+					pickSel[i] = true;
+				refreshPick();
+				return;
+			}
+		}
+	}
+
+	function confirmPick()
+	{
+		if (!pickStart.enabled)
+			return;
+		model.confirmPicks([for (i in 0...pickSel.length) if (pickSel[i]) model.owned[i]]);
+		pickOverlay.visible = false;
+		pickOverlay.active = false;
+		phase = Idle;
+		syncAll();
 	}
 
 	// ---- fire and reveal ----

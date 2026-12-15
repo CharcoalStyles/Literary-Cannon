@@ -76,8 +76,27 @@ class TileView extends FlxSpriteGroup
 		setHits(0);
 	}
 
+	var sel:Bool = false;
+	var pin:Bool = false;
+
 	public function setSelected(b:Bool)
-		border.visible = b;
+	{
+		sel = b;
+		updateBorder();
+	}
+
+	/** A pre-placed special: darker gold edge, cannot be moved. **/
+	public function setPinned(b:Bool)
+	{
+		pin = b;
+		updateBorder();
+	}
+
+	function updateBorder()
+	{
+		border.visible = sel || pin;
+		border.color = sel ? 0xffffe066 : 0xff8a6a00;
+	}
 
 	/** Number of words this tile has been counted in so far (junction feedback). **/
 	public function setHits(n:Int)

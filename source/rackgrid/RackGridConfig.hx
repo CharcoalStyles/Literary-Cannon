@@ -11,6 +11,17 @@ enum TileKind
 	Mult;
 }
 
+/** Which way the player's special tiles reach the board. **/
+enum Variant
+{
+	/** A: specials sit in the bag with the letters and are drawn like any tile. **/
+	Standard;
+	/** B: every special tile is pre-placed on a random slot at the start of each page; the bag holds only normal letters. **/
+	Scattered;
+	/** C: the player owns a pool of specials and picks some to be pre-placed as in B; the rest go in the bag. **/
+	Picked;
+}
+
 typedef LetterSpec =
 {
 	var letter:String;
@@ -30,6 +41,37 @@ typedef SpecialSpec =
  **/
 class RackGridConfig
 {
+	// ---- Variant ----
+	public static var variant:Variant = Standard;
+
+	/** How many special tiles the player owns (set to the variant's default by applyVariantDefaults). **/
+	public static var specialsOwned:Int = 8;
+
+	/** Variant C: how many of the owned specials the player picks to scatter on the grid. **/
+	public static var specialsPicked:Int = 3;
+
+	/** Grid size, specials owned and target score each variant starts with. Edit these to retune a variant. **/
+	public static function applyVariantDefaults(v:Variant)
+	{
+		variant = v;
+		switch (v)
+		{
+			case Standard:
+				gridSize = 4;
+				specialsOwned = 8;
+				targetScore = 220;
+			case Scattered:
+				gridSize = 6;
+				specialsOwned = 6;
+				targetScore = 900;
+			case Picked:
+				gridSize = 6;
+				specialsOwned = 8;
+				specialsPicked = 3;
+				targetScore = 900;
+		}
+	}
+
 	// ---- Board ----
 	/** The grid is gridSize x gridSize slots (4 -> 16 slots). **/
 	public static var gridSize:Int = 4;
@@ -58,7 +100,7 @@ class RackGridConfig
 		{letter: "z", points: 10, count: 1}
 	];
 
-	/** The player's special tiles, added to the bag. Each one is given a random letter from the table above. **/
+	/** Mix of special tile kinds. The player's specials (specialsOwned of them) cycle through this list in order, so the counts here set the proportions. Each gets a random letter from the table above. **/
 	public static var specials:Array<SpecialSpec> = [
 		{kind: Bonus, count: 3},
 		{kind: Triple, count: 3},

@@ -14,6 +14,8 @@ class Slot
 {
 	public var tile:Null<TileSpec> = null;
 	public var lost:Bool = false;
+	/** A pre-placed special (variants B and C). Cannot be moved, and leaves the grid when the page ends. **/
+	public var pinned:Bool = false;
 
 	public function new() {}
 }
@@ -31,7 +33,7 @@ typedef PageResult =
  * All rules of the rack + grid battle, with no rendering. The view calls placeFromRack / moveInGrid / fire / finishPage
  * and draws whatever the model says. Future systems (slot loss and repair, upgrades, word-to-spawn) hook in at:
  *  - Slot.lost and newBattle() / finishPage() for loss and repair,
- *  - buildBag() for upgrades that add or change tiles,
+ *  - buildLetters() / makeSpecials() for upgrades that add or change tiles,
  *  - PageResult.words for anything that reacts to the words found.
  **/
 class RackGridModel
@@ -49,6 +51,12 @@ class RackGridModel
 	public var target:Int;
 	public var state:BattleState = Placing;
 	public var discardsLeft:Int = 0;
+	/** Every special tile the player owns this battle. **/
+	public var owned:Array<TileSpec> = [];
+	/** Specials that are pre-placed on the grid at the start of each page (variants B and C). **/
+	public var pinnedTiles:Array<TileSpec> = [];
+	/** Variant C: waiting for the player to pick which specials go on the grid. Call confirmPicks. **/
+	public var pickPending:Bool = false;
 
 	public function new(dict:RackGridDictionary)
 	{
@@ -68,29 +76,78 @@ class RackGridModel
 		discardsLeft = RackGridConfig.discardsPerPage;
 		slots = [for (i in 0...size * size) new Slot()];
 		discard = [];
-		bag = buildBag();
-		shuffle(bag);
+		owned = makeSpecials(RackGridConfig.specialsOwned);
+		pinnedTiles = [];
+		bag = buildLetters();
 		rack = [for (i in 0...RackGridConfig.rackSize) null];
-		refillRack();
+		pickPending = false;
+		switch (RackGridConfig.variant)
+		{
+			case Standard:
+				bag = bag.concat(owned);
+			case Scattered:
+				pinnedTiles = owned.copy();
+			case Picked:
+				pickPending = true;
+		}
+		if (!pickPending)
+			beginPlay();
 	}
 
-	/** The player's tile collection: normal letters plus their special tiles. **/
-	public function buildBag():Array<TileSpec>
+	function beginPlay()
 	{
-		var out:Array<TileSpec> = [];
-		var pool:Array<TileSpec> = [];
-		for (l in RackGridConfig.letters)
-			for (i in 0...l.count)
-			{
-				out.push(new TileSpec(l.letter, l.points));
-				pool.push(out[out.length - 1]);
-			}
+		shuffle(bag);
+		refillRack();
+		scatter();
+	}
+
+	/** Variant C: choose which owned specials are placed on the grid. The rest join the bag. **/
+	public function confirmPicks(picked:Array<TileSpec>)
+	{
+		if (!pickPending)
+			return;
+		var n = Std.int(Math.min(RackGridConfig.specialsPicked, owned.length));
+		pinnedTiles = picked.slice(0, n);
+		for (t in owned)
+			if (pinnedTiles.indexOf(t) < 0)
+				bag.push(t);
+		pickPending = false;
+		beginPlay();
+	}
+
+	/** Put the pre-placed specials on random free slots. **/
+	function scatter()
+	{
+		var free = [for (i in 0...slots.length) if (!slots[i].lost && slots[i].tile == null) i];
+		shuffle(free);
+		for (k in 0...Std.int(Math.min(free.length, pinnedTiles.length)))
+		{
+			slots[free[k]].tile = pinnedTiles[k];
+			slots[free[k]].pinned = true;
+		}
+	}
+
+	/** n special tiles, kinds cycling through RackGridConfig.specials, each with a random letter. **/
+	public function makeSpecials(n:Int):Array<TileSpec>
+	{
+		var kinds = [];
 		for (s in RackGridConfig.specials)
 			for (i in 0...s.count)
-			{
-				var base = pool[Std.random(pool.length)];
-				out.push(new TileSpec(base.letter, base.points, s.kind));
-			}
+				kinds.push(s.kind);
+		var pool = buildLetters();
+		return [for (i in 0...n) {
+			var base = pool[Std.random(pool.length)];
+			new TileSpec(base.letter, base.points, kinds[i % kinds.length]);
+		}];
+	}
+
+	/** The normal letter tiles. **/
+	public function buildLetters():Array<TileSpec>
+	{
+		var out:Array<TileSpec> = [];
+		for (l in RackGridConfig.letters)
+			for (i in 0...l.count)
+				out.push(new TileSpec(l.letter, l.points));
 		return out;
 	}
 
@@ -180,7 +237,7 @@ class RackGridModel
 	/** Move a placed tile to another slot, swapping if that slot is occupied. Placement order never matters. **/
 	public function moveInGrid(from:Int, to:Int):Bool
 	{
-		if (state != Placing || from == to || slots[from].lost || slots[to].lost || slots[from].tile == null)
+		if (state != Placing || from == to || slots[from].lost || slots[to].lost || slots[from].tile == null || slots[from].pinned || slots[to].pinned)
 			return false;
 		var t = slots[to].tile;
 		slots[to].tile = slots[from].tile;
@@ -257,8 +314,10 @@ class RackGridModel
 		for (s in slots)
 			if (s.tile != null)
 			{
-				discard.push(s.tile);
+				if (!s.pinned)
+					discard.push(s.tile);
 				s.tile = null;
+				s.pinned = false;
 			}
 		if (total >= target)
 			state = Won;
@@ -267,5 +326,7 @@ class RackGridModel
 		else
 			page++;
 		discardsLeft = RackGridConfig.discardsPerPage;
+		if (state == Placing)
+			scatter();
 	}
 }
