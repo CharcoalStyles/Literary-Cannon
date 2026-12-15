@@ -1,0 +1,697 @@
+package rackgrid;
+
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.FlxState;
+import flixel.group.FlxGroup;
+import flixel.group.FlxSpriteGroup;
+import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import rackgrid.RackGridModel.BattleState;
+import rackgrid.RackGridModel.PageResult;
+import states.MainMenuState;
+import utils.GlobalState;
+
+private enum Phase
+{
+	Idle;
+	Flurry;
+	Big;
+	PageEnd;
+	Over;
+}
+
+private enum PickFrom
+{
+	Rack(i:Int);
+	Grid(i:Int);
+}
+
+/** A plain rectangle button. **/
+private class RgButton extends FlxSpriteGroup
+{
+	public var label:FlxText;
+	public var enabled:Bool = true;
+	public var baseColour:Int;
+	public var hoverColour:Int;
+
+	var bg:FlxSprite;
+	var w:Int;
+	var h:Int;
+	var cb:() -> Void;
+
+	public function new(x:Float, y:Float, w:Int, h:Int, text:String, size:Int, baseColour:Int, hoverColour:Int, cb:() -> Void)
+	{
+		super(x, y);
+		this.w = w;
+		this.h = h;
+		this.cb = cb;
+		this.baseColour = baseColour;
+		this.hoverColour = hoverColour;
+		bg = new FlxSprite(0, 0);
+		bg.makeGraphic(w, h, 0xffffffff);
+		bg.color = baseColour;
+		add(bg);
+		label = new FlxText(0, 0, w, text, size);
+		label.setFormat(null, size, 0xffffffff, CENTER);
+		label.y = (h - label.height) / 2; // relative to the group; add() offsets it
+		add(label);
+	}
+
+	public function setText(t:String)
+	{
+		label.text = t;
+		label.y = y + (h - label.height) / 2;
+	}
+
+	public function over():Bool
+		return FlxG.mouse.x >= x && FlxG.mouse.x <= x + w && FlxG.mouse.y >= y && FlxG.mouse.y <= y + h;
+
+	override public function update(elapsed:Float)
+	{
+		super.update(elapsed);
+		var o = enabled && over();
+		bg.color = !enabled ? 0xff555555 : (o ? hoverColour : baseColour);
+		if (o && FlxG.mouse.justPressed && cb != null)
+			cb();
+	}
+}
+
+/**
+ * Rack + grid prototype. Place tiles from the 7-tile rack into the 16-slot grid (each placed tile is refilled from the bag),
+ * then FIRE: every word of 3+ letters traceable through the grid scores, and the words are revealed one by one.
+ * Page scores add up toward the battle target over a few pages. All rules are in RackGridModel; all numbers in RackGridConfig.
+ **/
+class RackGridState extends FlxState
+{
+	static var dict:RackGridDictionary;
+
+	// layout (the window is 1920x1080)
+	static inline var CELL = 150;
+	static inline var GAP = 10;
+	static inline var GX = 470;
+	static inline var GY = 150;
+	static inline var RACK_TILE = 120;
+	static inline var RACK_GAP = 14;
+	static inline var RACK_Y = 880;
+
+	var model:RackGridModel;
+	var phase:Phase = Idle;
+
+	var slotBgs:Array<FlxSprite> = [];
+	var gridViews:Array<TileView> = [];
+	var rackViews:Array<TileView> = [];
+	var ghost:TileView;
+	var selected:Null<PickFrom> = null;
+	var pressX:Float = 0;
+	var pressY:Float = 0;
+	var dragging:Bool = false;
+	var ignoreRelease:Bool = false;
+
+	var autoFill:Bool = RackGridConfig.autoFillOnFire;
+	var preview:Bool = RackGridConfig.livePreview;
+
+	// text
+	var titleText:FlxText;
+	var statusText:FlxText;
+	var previewText:FlxText;
+	var bagText:FlxText;
+	var pageScoreText:FlxText;
+	var popText:FlxText;
+	var popScoreText:FlxText;
+	var feedText:FlxText;
+	var hintText:FlxText;
+	var barBg:FlxSprite;
+	var bar:FlxSprite;
+	var fireBtn:RgButton;
+	var modeBtn:RgButton;
+	var previewBtn:RgButton;
+
+	// end overlay
+	var overlay:FlxGroup;
+	var overText:FlxText;
+	var overSub:FlxText;
+
+	// reveal
+	var result:Null<PageResult>;
+	var revealIdx:Int = 0;
+	var bigStart:Int = 0;
+	var flurryAcc:Float = 0;
+	var timer:Float = 0;
+	var delay:Float = 0;
+	var shownPage:Int = 0;
+	var shownHits:Array<Int> = [];
+	var feed:Array<String> = [];
+
+	override public function create()
+	{
+		super.create();
+		FlxG.mouse.visible = true;
+		bgColor = 0xff1d2230;
+
+		if (dict == null)
+			dict = new RackGridDictionary(FlxG.plugins.get(GlobalState).wordList);
+		model = new RackGridModel(dict);
+
+		titleText = text(40, 24, 900, "Rack + Grid prototype", 36, 0xffffd24a);
+		hintText = text(40, 1040, 1500, "Click a rack tile, then a slot (or drag it); click a placed tile to move or swap it. Order does not matter. Space or Enter fires, and skips the reveal. Esc leaves.", 20, 0xff8da0b3);
+
+		// slots
+		for (i in 0...model.size * model.size)
+		{
+			var s = new FlxSprite(slotX(i), slotY(i));
+			s.makeGraphic(CELL, CELL, 0xffffffff);
+			s.color = 0xff2c3550;
+			add(s);
+			slotBgs.push(s);
+		}
+		for (i in 0...model.size * model.size)
+		{
+			var v = new TileView(CELL);
+			v.setPosition(slotX(i), slotY(i));
+			v.visible = false;
+			add(v);
+			gridViews.push(v);
+			shownHits.push(0);
+		}
+		for (i in 0...model.rack.length)
+		{
+			var v = new TileView(RACK_TILE);
+			v.setPosition(rackX(i), RACK_Y);
+			add(v);
+			rackViews.push(v);
+		}
+
+		// left panel
+		bagText = text(40, 170, 380, "", 26, 0xffffffff);
+		modeBtn = new RgButton(40, 420, 380, 70, "", 24, 0xff3a506b, 0xff5c7fa8, () ->
+		{
+			autoFill = !autoFill;
+			refreshButtons();
+		});
+		add(modeBtn);
+		previewBtn = new RgButton(40, 505, 380, 70, "", 24, 0xff3a506b, 0xff5c7fa8, () ->
+		{
+			preview = !preview;
+			refreshButtons();
+			syncPreview();
+		});
+		add(previewBtn);
+		add(new RgButton(40, 590, 380, 70, "Restart battle", 24, 0xff3a506b, 0xff5c7fa8, restart));
+		add(new RgButton(40, 675, 380, 70, "Main menu", 24, 0xff3a506b, 0xff5c7fa8, () -> FlxG.switchState(() -> new MainMenuState())));
+
+		// right panel
+		statusText = text(1200, 150, 640, "", 30, 0xffffffff);
+		barBg = new FlxSprite(1200, 260);
+		barBg.makeGraphic(640, 26, 0xffffffff);
+		barBg.color = 0xff2c3550;
+		add(barBg);
+		bar = new FlxSprite(1200, 260);
+		bar.makeGraphic(640, 26, 0xffffffff);
+		bar.color = 0xff4cd07d;
+		bar.origin.set(0, 0);
+		add(bar);
+		pageScoreText = text(1200, 310, 640, "", 44, 0xff9fe0ff);
+		previewText = text(1200, 380, 640, "", 22, 0xff8da0b3);
+		feedText = text(1200, 430, 640, "", 26, 0xffffffff);
+
+		fireBtn = new RgButton(1290, 800, 560, 170, "FIRE NOW!", 72, 0xffd2402b, 0xffff6a4d, fire);
+		add(fireBtn);
+
+		popText = text(GX, 40, 630, "", 56, 0xffffffff);
+		popText.alignment = CENTER;
+		popScoreText = text(GX, 98, 630, "", 40, 0xffffd24a);
+		popScoreText.alignment = CENTER;
+
+		ghost = new TileView(RACK_TILE);
+		ghost.visible = false;
+		ghost.alpha = 0.85;
+
+		overlay = new FlxGroup();
+		var dim = new FlxSprite(0, 0);
+		dim.makeGraphic(FlxG.width, FlxG.height, 0xff000000);
+		dim.alpha = 0.7;
+		overlay.add(dim);
+		overText = text(0, 330, FlxG.width, "", 110, 0xffffffff);
+		overText.alignment = CENTER;
+		overSub = text(0, 480, FlxG.width, "", 40, 0xffffd24a);
+		overSub.alignment = CENTER;
+		overlay.add(overText);
+		overlay.add(overSub);
+		overlay.add(new RgButton(FlxG.width / 2 - 340, 620, 320, 100, "Play again", 36, 0xff2e8b57, 0xff3fa36b, restart));
+		overlay.add(new RgButton(FlxG.width / 2 + 20, 620, 320, 100, "Main menu", 36, 0xff3a506b, 0xff5c7fa8, () -> FlxG.switchState(() -> new MainMenuState())));
+		overlay.visible = false;
+		overlay.active = false;
+
+		add(ghost);
+		add(overlay);
+		overText.exists = true;
+		refreshButtons();
+		syncAll();
+	}
+
+	function text(x:Float, y:Float, w:Float, s:String, size:Int, colour:Int):FlxText
+	{
+		var t = new FlxText(x, y, w, s, size);
+		t.setFormat(null, size, colour, LEFT);
+		add(t);
+		return t;
+	}
+
+	// ---- layout helpers ----
+	function slotX(i:Int):Float
+		return GX + (i % model.size) * (CELL + GAP);
+
+	function slotY(i:Int):Float
+		return GY + Std.int(i / model.size) * (CELL + GAP);
+
+	function rackX(i:Int):Float
+	{
+		var total = model.rack.length * RACK_TILE + (model.rack.length - 1) * RACK_GAP;
+		return GX + (model.size * (CELL + GAP) - GAP) / 2 - total / 2 + i * (RACK_TILE + RACK_GAP);
+	}
+
+	function hit():Null<PickFrom>
+	{
+		var mx = FlxG.mouse.x;
+		var my = FlxG.mouse.y;
+		for (i in 0...model.slots.length)
+			if (mx >= slotX(i) && mx <= slotX(i) + CELL && my >= slotY(i) && my <= slotY(i) + CELL)
+				return Grid(i);
+		for (i in 0...model.rack.length)
+			if (mx >= rackX(i) && mx <= rackX(i) + RACK_TILE && my >= RACK_Y && my <= RACK_Y + RACK_TILE)
+				return Rack(i);
+		return null;
+	}
+
+	// ---- syncing views to the model ----
+	function syncAll()
+	{
+		for (i in 0...model.slots.length)
+		{
+			gridViews[i].setTile(model.slots[i].lost ? null : model.slots[i].tile);
+			slotBgs[i].visible = !model.slots[i].lost;
+		}
+		for (i in 0...model.rack.length)
+			rackViews[i].setTile(model.rack[i]);
+		syncSelection();
+		syncHud();
+		syncPreview();
+	}
+
+	function syncSelection()
+	{
+		for (v in gridViews)
+			v.setSelected(false);
+		for (v in rackViews)
+			v.setSelected(false);
+		if (selected != null)
+			switch (selected)
+			{
+				case Rack(i):
+					rackViews[i].setSelected(true);
+				case Grid(i):
+					gridViews[i].setSelected(true);
+			}
+	}
+
+	function syncHud()
+	{
+		statusText.text = 'Battle target ${model.total} / ${model.target}\nPage ${model.page} of ${model.pages}';
+		var frac = Math.min(1, model.total / model.target);
+		bar.scale.x = Math.max(0.0001, frac);
+		bagText.text = 'Bag: ${model.bag.length} tiles\nDiscard: ${model.discard.length}\nRack vowels: ${model.rackVowels()} (min ${RackGridConfig.minRackVowels})\nGrid: ${model.placedCount()} / ${model.slots.length} placed';
+		var empty = model.emptySlotCount();
+		fireBtn.enabled = phase == Idle;
+		fireBtn.label.size = autoFill && empty > 0 && phase == Idle ? 48 : 72;
+		fireBtn.setText(autoFill && empty > 0 && phase == Idle ? "FIRE NOW!\n(auto-fills " + Std.int(Math.min(empty, rackCount())) + " slots)" : "FIRE NOW!");
+	}
+
+	function rackCount():Int
+	{
+		var n = 0;
+		for (t in model.rack)
+			if (t != null)
+				n++;
+		return n;
+	}
+
+	function syncPreview()
+	{
+		if (!preview || phase != Idle)
+		{
+			previewText.text = phase == Idle ? "Live preview off" : "";
+			return;
+		}
+		var r = model.score();
+		previewText.text = 'Grid as it stands: ${r.words.length} words, ${r.total} points';
+	}
+
+	function refreshButtons()
+	{
+		modeBtn.setText("Fire: " + (autoFill ? "auto-fill empty slots" : "score grid as it stands"));
+		previewBtn.setText("Live preview: " + (preview ? "on" : "off"));
+		syncHud();
+	}
+
+	function restart()
+	{
+		model.newBattle();
+		phase = Idle;
+		selected = null;
+		result = null;
+		feed = [];
+		feedText.text = "";
+		pageScoreText.text = "";
+		popText.text = "";
+		popScoreText.text = "";
+		overlay.visible = false;
+		overlay.active = false;
+		for (i in 0...shownHits.length)
+			shownHits[i] = 0;
+		syncAll();
+	}
+
+	// ---- input ----
+	override public function update(elapsed:Float)
+	{
+		super.update(elapsed);
+		if (FlxG.keys.justPressed.ESCAPE)
+			FlxG.switchState(() -> new MainMenuState());
+
+		switch (phase)
+		{
+			case Idle:
+				handleInput();
+				if (FlxG.keys.justPressed.SPACE || FlxG.keys.justPressed.ENTER)
+					fire();
+			case Flurry:
+				if (skipPressed())
+					finishRevealNow();
+				else
+					updateFlurry(elapsed);
+			case Big:
+				if (skipPressed())
+					finishRevealNow();
+				else
+					updateBig(elapsed);
+			case PageEnd:
+				timer -= elapsed;
+				if (timer <= 0 || skipPressed())
+					endPage();
+			case Over:
+				if (FlxG.keys.justPressed.R)
+					restart();
+		}
+	}
+
+	function skipPressed():Bool
+		return FlxG.keys.justPressed.SPACE || FlxG.keys.justPressed.ENTER || (FlxG.mouse.justPressed && !fireBtn.over());
+
+	function handleInput()
+	{
+		var mx = FlxG.mouse.x;
+		var my = FlxG.mouse.y;
+		if (FlxG.mouse.justPressed)
+		{
+			pressX = mx;
+			pressY = my;
+			dragging = false;
+			ignoreRelease = false;
+			var h = hit();
+			if (h != null)
+			{
+				if (selected != null)
+				{
+					act(h);
+					ignoreRelease = true;
+				}
+				else if (tileAt(h) != null)
+					selected = h;
+				syncSelection();
+			}
+			else if (selected != null && !over(fireBtn) && !over(modeBtn) && !over(previewBtn))
+			{
+				selected = null;
+				syncSelection();
+			}
+		}
+		if (FlxG.mouse.pressed && selected != null && !ignoreRelease)
+		{
+			if (!dragging && Math.abs(mx - pressX) + Math.abs(my - pressY) > 14)
+				dragging = true;
+		}
+		if (dragging && selected != null)
+		{
+			ghost.setTile(tileAt(selected));
+			ghost.setPosition(mx - RACK_TILE / 2, my - RACK_TILE / 2);
+			ghost.visible = true;
+		}
+		else
+			ghost.visible = false;
+		if (FlxG.mouse.justReleased)
+		{
+			if (dragging && selected != null && !ignoreRelease)
+			{
+				var h = hit();
+				if (h != null)
+					act(h);
+				else
+				{
+					selected = null;
+					syncSelection();
+				}
+			}
+			dragging = false;
+			ghost.visible = false;
+		}
+	}
+
+	function over(b:RgButton):Bool
+		return b.over();
+
+	function tileAt(p:PickFrom):Null<TileSpec>
+		return switch (p)
+		{
+			case Rack(i): model.rack[i];
+			case Grid(i): model.slots[i].tile;
+		}
+
+	/** Do whatever "selection onto target" means. **/
+	function act(target:PickFrom)
+	{
+		var sel = selected;
+		if (sel == null)
+			return;
+		switch [sel, target]
+		{
+			case [Rack(r), Grid(g)]:
+				if (model.placeFromRack(r, g))
+				{
+					selected = null;
+					syncAll();
+					pop(gridViews[g]);
+					pop(rackViews[r]);
+				}
+				else if (model.slots[g].tile != null)
+					selected = target; // chose a placed tile instead
+			case [Grid(a), Grid(b)]:
+				if (a == b)
+					selected = null;
+				else if (model.moveInGrid(a, b))
+				{
+					selected = null;
+					syncAll();
+					pop(gridViews[b]);
+				}
+			case [_, Rack(r)]:
+				selected = model.rack[r] != null && !sameRack(sel, r) ? target : null;
+			default:
+		}
+		syncSelection();
+	}
+
+	function sameRack(p:PickFrom, r:Int):Bool
+		return switch (p)
+		{
+			case Rack(i): i == r;
+			default: false;
+		}
+
+	function pop(v:FlxSpriteGroup, from:Float = 1.18)
+	{
+		v.scale.set(from, from);
+		FlxTween.tween(v.scale, {x: 1, y: 1}, 0.18, {ease: FlxEase.backOut});
+	}
+
+	// ---- fire and reveal ----
+	function fire()
+	{
+		if (phase != Idle)
+			return;
+		selected = null;
+		dragging = false;
+		ghost.visible = false;
+		result = model.fire(autoFill);
+		syncAll();
+		syncPreviewOff();
+		for (i in 0...shownHits.length)
+		{
+			shownHits[i] = 0;
+			gridViews[i].setHits(0);
+		}
+		shownPage = 0;
+		pageScoreText.text = "Page score: 0";
+		feed = [];
+		feedText.text = "";
+		popText.text = "";
+		popScoreText.text = "";
+		revealIdx = 0;
+		var n = result.words.length;
+		bigStart = Std.int(Math.max(0, n - RackGridConfig.revealBigWords));
+		flurryAcc = 0;
+		delay = RackGridConfig.revealFirstDelay;
+		timer = 0.35;
+		phase = bigStart > 0 ? Flurry : Big;
+		if (n == 0)
+		{
+			popText.text = "No words";
+			phase = PageEnd;
+			timer = 1.2;
+		}
+		syncHud();
+	}
+
+	function syncPreviewOff()
+		previewText.text = "";
+
+	function addWord(i:Int)
+	{
+		var f = result.words[i];
+		shownPage += f.score;
+		for (p in f.path)
+		{
+			shownHits[p]++;
+			gridViews[p].setHits(shownHits[p]);
+		}
+	}
+
+	function updateFlurry(elapsed:Float)
+	{
+		timer -= elapsed;
+		if (timer > 0)
+			return;
+		flurryAcc += elapsed * bigStart / RackGridConfig.revealFlurrySeconds;
+		while (flurryAcc >= 1 && revealIdx < bigStart)
+		{
+			flurryAcc -= 1;
+			addWord(revealIdx);
+			popText.text = result.words[revealIdx].word.toUpperCase();
+			popText.size = 40;
+			revealIdx++;
+		}
+		pageScoreText.text = "Page score: " + shownPage;
+		popScoreText.text = revealIdx + " / " + result.words.length + " words";
+		if (revealIdx >= bigStart)
+		{
+			phase = Big;
+			timer = 0.4;
+			popScoreText.text = "";
+		}
+	}
+
+	function updateBig(elapsed:Float)
+	{
+		timer -= elapsed;
+		if (timer > 0)
+			return;
+		if (revealIdx >= result.words.length)
+		{
+			popText.text = "PAGE: +" + result.total;
+			popText.size = 64;
+			popScoreText.text = "";
+			pop(cast popText, 1.4);
+			phase = PageEnd;
+			timer = 1.6;
+			return;
+		}
+		var f = result.words[revealIdx];
+		for (g in gridViews)
+			g.lit(false, null);
+		for (p in f.path)
+			gridViews[p].lit(true, model.slots[p].tile);
+		addWord(revealIdx);
+		popText.text = f.word.toUpperCase();
+		popText.size = 56;
+		popScoreText.text = "+" + f.score + scoreDetail(f);
+		pop(cast popText, 1.25);
+		pop(cast popScoreText, 1.35);
+		pageScoreText.text = "Page score: " + shownPage;
+		pop(cast pageScoreText, 1.12);
+		feed.push(f.word.toUpperCase() + "  +" + f.score);
+		while (feed.length > 10)
+			feed.shift();
+		feedText.text = feed.join("\n");
+		revealIdx++;
+		var last = revealIdx >= result.words.length;
+		delay = Math.max(RackGridConfig.revealMinDelay, delay * RackGridConfig.revealSpeedup);
+		timer = last ? delay + 0.35 : delay;
+	}
+
+	function scoreDetail(f:WordFinder.FoundWord):String
+	{
+		var s = "";
+		if (f.flat > 0)
+			s += "  (+" + f.flat + " bonus)";
+		if (f.mult > 1)
+			s += "  (x" + f.mult + ")";
+		return s;
+	}
+
+	function finishRevealNow()
+	{
+		for (i in revealIdx...result.words.length)
+			addWord(i);
+		revealIdx = result.words.length;
+		for (g in gridViews)
+			g.lit(false, null);
+		pageScoreText.text = "Page score: " + shownPage;
+		popText.text = "PAGE: +" + result.total;
+		popText.size = 64;
+		popScoreText.text = "";
+		phase = PageEnd;
+		timer = 1.0;
+	}
+
+	function endPage()
+	{
+		for (g in gridViews)
+			g.lit(false, null);
+		model.finishPage(result);
+		popText.text = "";
+		popScoreText.text = "";
+		pageScoreText.text = "";
+		feedText.text = "";
+		phase = Idle;
+		syncAll();
+		switch (model.state)
+		{
+			case Placing:
+			case Won:
+				showOver("BATTLE WON!", 0xff7dff9b);
+			case Lost:
+				showOver("OUT OF PAGES", 0xffff7a6b);
+		}
+	}
+
+	function showOver(msg:String, colour:Int)
+	{
+		phase = Over;
+		overText.text = msg;
+		overText.color = colour;
+		overSub.text = 'Total ${model.total} / ${model.target} over ${model.page} page' + (model.page > 1 ? "s" : "");
+		overlay.visible = true;
+		overlay.active = true;
+	}
+}
