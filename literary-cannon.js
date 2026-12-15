@@ -89878,7 +89878,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 764515;
+	this.version = 141492;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -142092,7 +142092,7 @@ var rackgrid_RackGridState = function() {
 	this.bigStart = 0;
 	this.revealIdx = 0;
 	this.preview = rackgrid_RackGridConfig.livePreview;
-	this.autoFill = rackgrid_RackGridConfig.autoFillOnFire;
+	this.autoFillSetting = rackgrid_RackGridConfig.autoFillOnFire;
 	this.ignoreRelease = false;
 	this.dragging = false;
 	this.pressY = 0;
@@ -142122,7 +142122,14 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 	,pressY: null
 	,dragging: null
 	,ignoreRelease: null
-	,autoFill: null
+	,autoFillSetting: null
+	,get_autoFill: function() {
+		if(this.autoFillSetting) {
+			return rackgrid_RackGridConfig.variant == rackgrid_Variant.Standard;
+		} else {
+			return false;
+		}
+	}
 	,preview: null
 	,titleText: null
 	,statusText: null
@@ -142235,7 +142242,9 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			_gthis.changeSetting(3,1);
 		}));
 		this.modeBtn = new rackgrid__$RackGridState_RgButton(40,630,380,54,"",20,-12955541,-10715224,function() {
-			_gthis.autoFill = !_gthis.autoFill;
+			if(rackgrid_RackGridConfig.variant == rackgrid_Variant.Standard) {
+				_gthis.autoFillSetting = !_gthis.autoFillSetting;
+			}
 			_gthis.refreshButtons();
 		});
 		this.add(this.modeBtn);
@@ -142415,8 +142424,8 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		var empty = this.model.emptySlotCount();
 		this.fireBtn.enabled = this.phase == rackgrid__$RackGridState_Phase.Idle;
 		this.refreshDiscard();
-		this.fireBtn.label.set_size(this.autoFill && empty > 0 && this.phase == rackgrid__$RackGridState_Phase.Idle ? 48 : 72);
-		this.fireBtn.setText(this.autoFill && empty > 0 && this.phase == rackgrid__$RackGridState_Phase.Idle ? "FIRE NOW!\n(auto-fills " + (Math.min(empty,this.rackCount()) | 0) + " slots)" : "FIRE NOW!");
+		this.fireBtn.label.set_size(this.get_autoFill() && empty > 0 && this.phase == rackgrid__$RackGridState_Phase.Idle ? 48 : 72);
+		this.fireBtn.setText(this.get_autoFill() && empty > 0 && this.phase == rackgrid__$RackGridState_Phase.Idle ? "FIRE NOW!\n(auto-fills " + (Math.min(empty,this.rackCount()) | 0) + " slots)" : "FIRE NOW!");
 	}
 	,refreshDiscard: function() {
 		var onRack;
@@ -142528,7 +142537,8 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.specialsLabel.set_text("Specials owned: " + rackgrid_RackGridConfig.specialsOwned);
 		this.pickedLabel.set_text(rackgrid_RackGridConfig.variant == rackgrid_Variant.Picked ? "Picked for grid: " + rackgrid_RackGridConfig.specialsPicked : "Picked: (variant C only)");
 		this.pickedLabel.set_color(rackgrid_RackGridConfig.variant == rackgrid_Variant.Picked ? -1 : -9799028);
-		this.modeBtn.setText("Fire: " + (this.autoFill ? "auto-fill empty slots" : "score grid as it stands"));
+		this.modeBtn.setText(rackgrid_RackGridConfig.variant != rackgrid_Variant.Standard ? "Fire: scores grid as it stands (auto-fill is A only)" : "Fire: " + (this.get_autoFill() ? "auto-fill empty slots" : "score grid as it stands"));
+		this.modeBtn.enabled = rackgrid_RackGridConfig.variant == rackgrid_Variant.Standard;
 		this.previewBtn.setText("Live preview: " + (this.preview ? "on" : "off"));
 		this.syncHud();
 	}
@@ -142911,7 +142921,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.selected = null;
 		this.dragging = false;
 		this.ghost.set_visible(false);
-		this.result = this.model.fire(this.autoFill);
+		this.result = this.model.fire(this.get_autoFill());
 		this.syncAll();
 		this.syncPreviewOff();
 		var _g = 0;
@@ -143089,6 +143099,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.overlay.set_active(true);
 	}
 	,__class__: rackgrid_RackGridState
+	,__properties__: $extend(flixel_FlxState.prototype.__properties__,{get_autoFill:"get_autoFill"})
 });
 var rackgrid_TileSpec = function(letter,points,kind) {
 	if(kind == null) {
