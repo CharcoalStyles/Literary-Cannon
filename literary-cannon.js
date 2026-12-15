@@ -89878,7 +89878,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 453217;
+	this.version = 764515;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -141522,9 +141522,36 @@ var rackgrid_TileKind = $hxEnums["rackgrid.TileKind"] = { __ename__:"rackgrid.Ti
 	,Mult: {_hx_name:"Mult",_hx_index:3,__enum__:"rackgrid.TileKind",toString:$estr}
 };
 rackgrid_TileKind.__constructs__ = [rackgrid_TileKind.Normal,rackgrid_TileKind.Bonus,rackgrid_TileKind.Triple,rackgrid_TileKind.Mult];
+var rackgrid_Variant = $hxEnums["rackgrid.Variant"] = { __ename__:"rackgrid.Variant",__constructs__:null
+	,Standard: {_hx_name:"Standard",_hx_index:0,__enum__:"rackgrid.Variant",toString:$estr}
+	,Scattered: {_hx_name:"Scattered",_hx_index:1,__enum__:"rackgrid.Variant",toString:$estr}
+	,Picked: {_hx_name:"Picked",_hx_index:2,__enum__:"rackgrid.Variant",toString:$estr}
+};
+rackgrid_Variant.__constructs__ = [rackgrid_Variant.Standard,rackgrid_Variant.Scattered,rackgrid_Variant.Picked];
 var rackgrid_RackGridConfig = function() { };
 $hxClasses["rackgrid.RackGridConfig"] = rackgrid_RackGridConfig;
 rackgrid_RackGridConfig.__name__ = "rackgrid.RackGridConfig";
+rackgrid_RackGridConfig.applyVariantDefaults = function(v) {
+	rackgrid_RackGridConfig.variant = v;
+	switch(v._hx_index) {
+	case 0:
+		rackgrid_RackGridConfig.gridSize = 4;
+		rackgrid_RackGridConfig.specialsOwned = 8;
+		rackgrid_RackGridConfig.targetScore = 220;
+		break;
+	case 1:
+		rackgrid_RackGridConfig.gridSize = 6;
+		rackgrid_RackGridConfig.specialsOwned = 6;
+		rackgrid_RackGridConfig.targetScore = 900;
+		break;
+	case 2:
+		rackgrid_RackGridConfig.gridSize = 6;
+		rackgrid_RackGridConfig.specialsOwned = 8;
+		rackgrid_RackGridConfig.specialsPicked = 3;
+		rackgrid_RackGridConfig.targetScore = 900;
+		break;
+	}
+};
 var rackgrid_RackGridDictionary = function(list) {
 	this.set = new haxe_ds_StringMap();
 	this.words = list;
@@ -141592,6 +141619,7 @@ var rackgrid_BattleState = $hxEnums["rackgrid.BattleState"] = { __ename__:"rackg
 };
 rackgrid_BattleState.__constructs__ = [rackgrid_BattleState.Placing,rackgrid_BattleState.Won,rackgrid_BattleState.Lost];
 var rackgrid_Slot = function() {
+	this.pinned = false;
 	this.lost = false;
 	this.tile = null;
 };
@@ -141600,9 +141628,13 @@ rackgrid_Slot.__name__ = "rackgrid.Slot";
 rackgrid_Slot.prototype = {
 	tile: null
 	,lost: null
+	,pinned: null
 	,__class__: rackgrid_Slot
 };
 var rackgrid_RackGridModel = function(dict) {
+	this.pickPending = false;
+	this.pinnedTiles = [];
+	this.owned = [];
 	this.discardsLeft = 0;
 	this.state = rackgrid_BattleState.Placing;
 	this.total = 0;
@@ -141639,6 +141671,9 @@ rackgrid_RackGridModel.prototype = {
 	,target: null
 	,state: null
 	,discardsLeft: null
+	,owned: null
+	,pinnedTiles: null
+	,pickPending: null
 	,newBattle: function() {
 		this.size = rackgrid_RackGridConfig.gridSize;
 		this.pages = rackgrid_RackGridConfig.pagesPerBattle;
@@ -141656,8 +141691,9 @@ rackgrid_RackGridModel.prototype = {
 		}
 		this.slots = _g;
 		this.discard = [];
-		this.bag = this.buildBag();
-		rackgrid_RackGridModel.shuffle(this.bag);
+		this.owned = this.makeSpecials(rackgrid_RackGridConfig.specialsOwned);
+		this.pinnedTiles = [];
+		this.bag = this.buildLetters();
 		var _g = [];
 		var _g1 = 0;
 		var _g2 = rackgrid_RackGridConfig.rackSize;
@@ -141666,11 +141702,92 @@ rackgrid_RackGridModel.prototype = {
 			_g.push(null);
 		}
 		this.rack = _g;
-		this.refillRack();
+		this.pickPending = false;
+		switch(rackgrid_RackGridConfig.variant._hx_index) {
+		case 0:
+			this.bag = this.bag.concat(this.owned);
+			break;
+		case 1:
+			this.pinnedTiles = this.owned.slice();
+			break;
+		case 2:
+			this.pickPending = true;
+			break;
+		}
+		if(!this.pickPending) {
+			this.beginPlay();
+		}
 	}
-	,buildBag: function() {
+	,beginPlay: function() {
+		rackgrid_RackGridModel.shuffle(this.bag);
+		this.refillRack();
+		this.scatter();
+	}
+	,confirmPicks: function(picked) {
+		if(!this.pickPending) {
+			return;
+		}
+		var n = Math.min(rackgrid_RackGridConfig.specialsPicked,this.owned.length) | 0;
+		this.pinnedTiles = picked.slice(0,n);
+		var _g = 0;
+		var _g1 = this.owned;
+		while(_g < _g1.length) {
+			var t = _g1[_g];
+			++_g;
+			if(this.pinnedTiles.indexOf(t) < 0) {
+				this.bag.push(t);
+			}
+		}
+		this.pickPending = false;
+		this.beginPlay();
+	}
+	,scatter: function() {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = this.slots.length;
+		while(_g1 < _g2) {
+			var i = _g1++;
+			if(!this.slots[i].lost && this.slots[i].tile == null) {
+				_g.push(i);
+			}
+		}
+		var free = _g;
+		rackgrid_RackGridModel.shuffle(free);
+		var _g = 0;
+		var _g1 = Math.min(free.length,this.pinnedTiles.length) | 0;
+		while(_g < _g1) {
+			var k = _g++;
+			this.slots[free[k]].tile = this.pinnedTiles[k];
+			this.slots[free[k]].pinned = true;
+		}
+	}
+	,makeSpecials: function(n) {
+		var kinds = [];
+		var _g = 0;
+		var _g1 = rackgrid_RackGridConfig.specials;
+		while(_g < _g1.length) {
+			var s = _g1[_g];
+			++_g;
+			var _g2 = 0;
+			var _g3 = s.count;
+			while(_g2 < _g3) {
+				var i = _g2++;
+				kinds.push(s.kind);
+			}
+		}
+		var pool = this.buildLetters();
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = n;
+		while(_g1 < _g2) {
+			var i = _g1++;
+			var base = pool[Std.random(pool.length)];
+			_g.push(new rackgrid_TileSpec(base.letter,base.points,kinds[i % kinds.length]));
+		}
+		return _g;
+	}
+	,buildLetters: function() {
 		var out = [];
-		var pool = [];
 		var _g = 0;
 		var _g1 = rackgrid_RackGridConfig.letters;
 		while(_g < _g1.length) {
@@ -141681,20 +141798,6 @@ rackgrid_RackGridModel.prototype = {
 			while(_g2 < _g3) {
 				var i = _g2++;
 				out.push(new rackgrid_TileSpec(l.letter,l.points));
-				pool.push(out[out.length - 1]);
-			}
-		}
-		var _g = 0;
-		var _g1 = rackgrid_RackGridConfig.specials;
-		while(_g < _g1.length) {
-			var s = _g1[_g];
-			++_g;
-			var _g2 = 0;
-			var _g3 = s.count;
-			while(_g2 < _g3) {
-				var i = _g2++;
-				var base = pool[Std.random(pool.length)];
-				out.push(new rackgrid_TileSpec(base.letter,base.points,s.kind));
 			}
 		}
 		return out;
@@ -141778,7 +141881,7 @@ rackgrid_RackGridModel.prototype = {
 		return true;
 	}
 	,moveInGrid: function(from,to) {
-		if(this.state != rackgrid_BattleState.Placing || from == to || this.slots[from].lost || this.slots[to].lost || this.slots[from].tile == null) {
+		if(this.state != rackgrid_BattleState.Placing || from == to || this.slots[from].lost || this.slots[to].lost || this.slots[from].tile == null || this.slots[from].pinned || this.slots[to].pinned) {
 			return false;
 		}
 		var t = this.slots[to].tile;
@@ -141892,8 +141995,11 @@ rackgrid_RackGridModel.prototype = {
 			var s = _g1[_g];
 			++_g;
 			if(s.tile != null) {
-				this.discard.push(s.tile);
+				if(!s.pinned) {
+					this.discard.push(s.tile);
+				}
 				s.tile = null;
+				s.pinned = false;
 			}
 		}
 		if(this.total >= this.target) {
@@ -141904,6 +142010,9 @@ rackgrid_RackGridModel.prototype = {
 			this.page++;
 		}
 		this.discardsLeft = rackgrid_RackGridConfig.discardsPerPage;
+		if(this.state == rackgrid_BattleState.Placing) {
+			this.scatter();
+		}
 	}
 	,__class__: rackgrid_RackGridModel
 };
@@ -141913,8 +142022,9 @@ var rackgrid__$RackGridState_Phase = $hxEnums["rackgrid._RackGridState.Phase"] =
 	,Big: {_hx_name:"Big",_hx_index:2,__enum__:"rackgrid._RackGridState.Phase",toString:$estr}
 	,PageEnd: {_hx_name:"PageEnd",_hx_index:3,__enum__:"rackgrid._RackGridState.Phase",toString:$estr}
 	,Over: {_hx_name:"Over",_hx_index:4,__enum__:"rackgrid._RackGridState.Phase",toString:$estr}
+	,Pick: {_hx_name:"Pick",_hx_index:5,__enum__:"rackgrid._RackGridState.Phase",toString:$estr}
 };
-rackgrid__$RackGridState_Phase.__constructs__ = [rackgrid__$RackGridState_Phase.Idle,rackgrid__$RackGridState_Phase.Flurry,rackgrid__$RackGridState_Phase.Big,rackgrid__$RackGridState_Phase.PageEnd,rackgrid__$RackGridState_Phase.Over];
+rackgrid__$RackGridState_Phase.__constructs__ = [rackgrid__$RackGridState_Phase.Idle,rackgrid__$RackGridState_Phase.Flurry,rackgrid__$RackGridState_Phase.Big,rackgrid__$RackGridState_Phase.PageEnd,rackgrid__$RackGridState_Phase.Over,rackgrid__$RackGridState_Phase.Pick];
 var rackgrid__$RackGridState_PickFrom = $hxEnums["rackgrid._RackGridState.PickFrom"] = { __ename__:"rackgrid._RackGridState.PickFrom",__constructs__:null
 	,Rack: ($_=function(i) { return {_hx_index:0,i:i,__enum__:"rackgrid._RackGridState.PickFrom",toString:$estr}; },$_._hx_name="Rack",$_.__params__ = ["i"],$_)
 	,Grid: ($_=function(i) { return {_hx_index:1,i:i,__enum__:"rackgrid._RackGridState.PickFrom",toString:$estr}; },$_._hx_name="Grid",$_.__params__ = ["i"],$_)
@@ -141971,6 +142081,8 @@ rackgrid__$RackGridState_RgButton.prototype = $extend(flixel_group_FlxTypedSprit
 	,__class__: rackgrid__$RackGridState_RgButton
 });
 var rackgrid_RackGridState = function() {
+	this.pickSel = [];
+	this.pickViews = [];
 	this.feed = [];
 	this.shownHits = [];
 	this.shownPage = 0;
@@ -142028,6 +142140,9 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 	,previewBtn: null
 	,discardBtn: null
 	,gridLabel: null
+	,variantLabel: null
+	,specialsLabel: null
+	,pickedLabel: null
 	,wordLabel: null
 	,overlay: null
 	,overText: null
@@ -142083,34 +142198,55 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			this.add(v);
 			this.rackViews.push(v);
 		}
-		this.bagText = this.text(40,170,380,"",26,-1);
-		this.gridLabel = this.text(40,408,240,"",24,-1);
-		this.add(new rackgrid__$RackGridState_RgButton(290,400,60,54,"-",28,-12955541,-10715224,function() {
+		this.bagText = this.text(40,165,380,"",24,-1);
+		this.variantLabel = this.text(40,358,250,"",20,-11702);
+		this.add(new rackgrid__$RackGridState_RgButton(290,352,60,46,"<",24,-12955541,-10715224,function() {
+			_gthis.changeSetting(4,-1);
+		}));
+		this.add(new rackgrid__$RackGridState_RgButton(360,352,60,46,">",24,-12955541,-10715224,function() {
+			_gthis.changeSetting(4,1);
+		}));
+		this.gridLabel = this.text(40,412,250,"",20,-1);
+		this.add(new rackgrid__$RackGridState_RgButton(290,406,60,46,"-",24,-12955541,-10715224,function() {
 			_gthis.changeSetting(0,-1);
 		}));
-		this.add(new rackgrid__$RackGridState_RgButton(360,400,60,54,"+",28,-12955541,-10715224,function() {
+		this.add(new rackgrid__$RackGridState_RgButton(360,406,60,46,"+",24,-12955541,-10715224,function() {
 			_gthis.changeSetting(0,1);
 		}));
-		this.wordLabel = this.text(40,468,240,"",24,-1);
-		this.add(new rackgrid__$RackGridState_RgButton(290,460,60,54,"-",28,-12955541,-10715224,function() {
+		this.wordLabel = this.text(40,466,250,"",20,-1);
+		this.add(new rackgrid__$RackGridState_RgButton(290,460,60,46,"-",24,-12955541,-10715224,function() {
 			_gthis.changeSetting(1,-1);
 		}));
-		this.add(new rackgrid__$RackGridState_RgButton(360,460,60,54,"+",28,-12955541,-10715224,function() {
+		this.add(new rackgrid__$RackGridState_RgButton(360,460,60,46,"+",24,-12955541,-10715224,function() {
 			_gthis.changeSetting(1,1);
 		}));
-		this.modeBtn = new rackgrid__$RackGridState_RgButton(40,535,380,64,"",22,-12955541,-10715224,function() {
+		this.specialsLabel = this.text(40,520,250,"",20,-1);
+		this.add(new rackgrid__$RackGridState_RgButton(290,514,60,46,"-",24,-12955541,-10715224,function() {
+			_gthis.changeSetting(2,-1);
+		}));
+		this.add(new rackgrid__$RackGridState_RgButton(360,514,60,46,"+",24,-12955541,-10715224,function() {
+			_gthis.changeSetting(2,1);
+		}));
+		this.pickedLabel = this.text(40,574,250,"",20,-1);
+		this.add(new rackgrid__$RackGridState_RgButton(290,568,60,46,"-",24,-12955541,-10715224,function() {
+			_gthis.changeSetting(3,-1);
+		}));
+		this.add(new rackgrid__$RackGridState_RgButton(360,568,60,46,"+",24,-12955541,-10715224,function() {
+			_gthis.changeSetting(3,1);
+		}));
+		this.modeBtn = new rackgrid__$RackGridState_RgButton(40,630,380,54,"",20,-12955541,-10715224,function() {
 			_gthis.autoFill = !_gthis.autoFill;
 			_gthis.refreshButtons();
 		});
 		this.add(this.modeBtn);
-		this.previewBtn = new rackgrid__$RackGridState_RgButton(40,609,380,64,"",22,-12955541,-10715224,function() {
+		this.previewBtn = new rackgrid__$RackGridState_RgButton(40,692,380,54,"",20,-12955541,-10715224,function() {
 			_gthis.preview = !_gthis.preview;
 			_gthis.refreshButtons();
 			_gthis.syncPreview();
 		});
 		this.add(this.previewBtn);
-		this.add(new rackgrid__$RackGridState_RgButton(40,683,380,64,"Restart battle",22,-12955541,-10715224,$bind(this,this.restart)));
-		this.add(new rackgrid__$RackGridState_RgButton(40,757,380,64,"Main menu",22,-12955541,-10715224,function() {
+		this.add(new rackgrid__$RackGridState_RgButton(40,754,380,54,"Restart battle",20,-12955541,-10715224,$bind(this,this.restart)));
+		this.add(new rackgrid__$RackGridState_RgButton(40,816,380,54,"Main menu",20,-12955541,-10715224,function() {
 			var nextState = flixel_util_typeLimit_NextState.fromMaker(function() {
 				return new states_MainMenuState();
 			});
@@ -142124,7 +142260,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 				}
 			});
 		}));
-		this.discardBtn = new rackgrid__$RackGridState_RgButton(40,900,260,100,"",24,-8762742,-6265676,$bind(this,this.discardSelected));
+		this.discardBtn = new rackgrid__$RackGridState_RgButton(40,910,260,100,"",24,-8762742,-6265676,$bind(this,this.discardSelected));
 		this.add(this.discardBtn);
 		this.statusText = this.text(1200,150,640,"",30,-1);
 		this.barBg = new flixel_FlxSprite(1200,260);
@@ -142176,11 +142312,14 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		}));
 		this.overlay.set_visible(false);
 		this.overlay.set_active(false);
+		this.buildPickOverlay();
 		this.add(this.ghost);
 		this.add(this.overlay);
+		this.add(this.pickOverlay);
 		this.overText.set_exists(true);
 		this.refreshButtons();
 		this.syncAll();
+		this.startPickIfNeeded();
 	}
 	,text: function(x,y,w,s,size,colour) {
 		var t = new flixel_text_FlxText(x,y,w,s,size);
@@ -142225,6 +142364,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		while(_g < _g1) {
 			var i = _g++;
 			this.gridViews[i].setTile(this.model.slots[i].lost ? null : this.model.slots[i].tile);
+			this.gridViews[i].setPinned(this.model.slots[i].pinned);
 			this.slotBgs[i].set_visible(!this.model.slots[i].lost);
 		}
 		var _g = 0;
@@ -142271,7 +142411,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.statusText.set_text("Battle target " + this.model.total + " / " + this.model.target + "\nPage " + this.model.page + " of " + this.model.pages);
 		var frac = Math.min(1,this.model.total / this.model.target);
 		this.bar.scale.set_x(Math.max(0.0001,frac));
-		this.bagText.set_text("Bag: " + this.model.bag.length + " tiles\nDiscard: " + this.model.discard.length + "\nRack vowels: " + this.model.rackVowels() + " (min " + rackgrid_RackGridConfig.minRackVowels + ")\nGrid: " + this.model.placedCount() + " / " + this.model.slots.length + " placed");
+		this.bagText.set_text("Bag: " + this.model.bag.length + " tiles\nDiscard: " + this.model.discard.length + "\nRack vowels: " + this.model.rackVowels() + " (min " + rackgrid_RackGridConfig.minRackVowels + ")\nGrid: " + this.model.placedCount() + " / " + this.model.slots.length + " filled");
 		var empty = this.model.emptySlotCount();
 		this.fireBtn.enabled = this.phase == rackgrid__$RackGridState_Phase.Idle;
 		this.refreshDiscard();
@@ -142313,10 +142453,27 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		}
 	}
 	,changeSetting: function(which,d) {
-		if(which == 0) {
-			rackgrid_RackGridConfig.gridSize = Math.max(3,Math.min(6,rackgrid_RackGridConfig.gridSize + d)) | 0;
-		} else {
+		switch(which) {
+		case 0:
+			rackgrid_RackGridConfig.gridSize = Math.max(3,Math.min(7,rackgrid_RackGridConfig.gridSize + d)) | 0;
+			break;
+		case 1:
 			rackgrid_RackGridConfig.minWordLength = Math.max(3,Math.min(6,rackgrid_RackGridConfig.minWordLength + d)) | 0;
+			break;
+		case 2:
+			rackgrid_RackGridConfig.specialsOwned = Math.max(0,Math.min(16,rackgrid_RackGridConfig.specialsOwned + d)) | 0;
+			rackgrid_RackGridConfig.specialsPicked = Math.min(rackgrid_RackGridConfig.specialsPicked,rackgrid_RackGridConfig.specialsOwned) | 0;
+			break;
+		case 3:
+			if(rackgrid_RackGridConfig.variant != rackgrid_Variant.Picked) {
+				return;
+			}
+			rackgrid_RackGridConfig.specialsPicked = Math.max(0,Math.min(rackgrid_RackGridConfig.specialsOwned,rackgrid_RackGridConfig.specialsPicked + d)) | 0;
+			break;
+		default:
+			var all = [rackgrid_Variant.Standard,rackgrid_Variant.Scattered,rackgrid_Variant.Picked];
+			var idx = (all.indexOf(rackgrid_RackGridConfig.variant) + d + all.length) % all.length;
+			rackgrid_RackGridConfig.applyVariantDefaults(all[idx]);
 		}
 		var nextState = flixel_util_typeLimit_NextState.fromMaker(function() {
 			return new rackgrid_RackGridState();
@@ -142353,8 +142510,24 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		this.previewText.set_text("Grid as it stands: " + r.words.length + " words, " + r.total + " points");
 	}
 	,refreshButtons: function() {
-		this.gridLabel.set_text("Grid size: " + rackgrid_RackGridConfig.gridSize + " x " + rackgrid_RackGridConfig.gridSize);
+		var tmp;
+		switch(rackgrid_RackGridConfig.variant._hx_index) {
+		case 0:
+			tmp = "A: standard";
+			break;
+		case 1:
+			tmp = "B: scattered specials";
+			break;
+		case 2:
+			tmp = "C: picked specials";
+			break;
+		}
+		this.variantLabel.set_text(tmp);
+		this.gridLabel.set_text("Grid: " + rackgrid_RackGridConfig.gridSize + " x " + rackgrid_RackGridConfig.gridSize);
 		this.wordLabel.set_text("Min word: " + rackgrid_RackGridConfig.minWordLength + " letters");
+		this.specialsLabel.set_text("Specials owned: " + rackgrid_RackGridConfig.specialsOwned);
+		this.pickedLabel.set_text(rackgrid_RackGridConfig.variant == rackgrid_Variant.Picked ? "Picked for grid: " + rackgrid_RackGridConfig.specialsPicked : "Picked: (variant C only)");
+		this.pickedLabel.set_color(rackgrid_RackGridConfig.variant == rackgrid_Variant.Picked ? -1 : -9799028);
 		this.modeBtn.setText("Fire: " + (this.autoFill ? "auto-fill empty slots" : "score grid as it stands"));
 		this.previewBtn.setText("Live preview: " + (this.preview ? "on" : "off"));
 		this.syncHud();
@@ -142378,6 +142551,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			this.shownHits[i] = 0;
 		}
 		this.syncAll();
+		this.startPickIfNeeded();
 	}
 	,update: function(elapsed) {
 		flixel_FlxState.prototype.update.call(this,elapsed);
@@ -142441,6 +142615,9 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 				this.restart();
 			}
 			break;
+		case 5:
+			this.handlePick();
+			break;
 		}
 	}
 	,skipPressed: function() {
@@ -142475,7 +142652,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 				if(this.selected != null) {
 					this.act(h);
 					this.ignoreRelease = true;
-				} else if(this.tileAt(h) != null) {
+				} else if(this.tileAt(h) != null && !this.isPinned(h)) {
 					this.selected = h;
 				}
 				this.syncSelection();
@@ -142509,6 +142686,14 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 			}
 			this.dragging = false;
 			this.ghost.set_visible(false);
+		}
+	}
+	,isPinned: function(p) {
+		if(p._hx_index == 1) {
+			var i = p.i;
+			return this.model.slots[i].pinned;
+		} else {
+			return false;
 		}
 	}
 	,over: function(b) {
@@ -142551,7 +142736,7 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 						this.syncAll();
 						this.pop(this.gridViews[g]);
 						this.pop(this.rackViews[r]);
-					} else if(this.model.slots[g].tile != null) {
+					} else if(this.model.slots[g].tile != null && !this.model.slots[g].pinned) {
 						this.selected = target;
 					}
 					break;
@@ -142595,6 +142780,129 @@ rackgrid_RackGridState.prototype = $extend(flixel_FlxState.prototype,{
 		}
 		v.scale.set(from,from);
 		flixel_tweens_FlxTween.tween(v.scale,{ x : 1, y : 1},0.18,{ ease : flixel_tweens_FlxEase.backOut});
+	}
+	,pickOverlay: null
+	,pickViews: null
+	,pickSel: null
+	,pickTitle: null
+	,pickStart: null
+	,buildPickOverlay: function() {
+		this.pickOverlay = new flixel_group_FlxTypedGroup();
+		var dim = new flixel_FlxSprite(0,0);
+		dim.makeGraphic(flixel_FlxG.width,flixel_FlxG.height,-16777216);
+		dim.set_alpha(0.8);
+		this.pickOverlay.add(dim);
+		this.pickTitle = new flixel_text_FlxText(0,200,flixel_FlxG.width,"",44);
+		this.pickTitle.setFormat(null,44,-11702,"center");
+		this.pickOverlay.add(this.pickTitle);
+		var sub = new flixel_text_FlxText(0,270,flixel_FlxG.width,"Picked specials are placed on random slots of the grid at the start of every page. The rest go into the bag as random draws.",24);
+		sub.setFormat(null,24,-6310968,"center");
+		this.pickOverlay.add(sub);
+		this.pickStart = new rackgrid__$RackGridState_RgButton(flixel_FlxG.width / 2 - 200,760,400,100,"Start",40,-13726889,-12606613,$bind(this,this.confirmPick));
+		this.pickOverlay.add(this.pickStart);
+		this.pickOverlay.set_visible(false);
+		this.pickOverlay.set_active(false);
+	}
+	,startPickIfNeeded: function() {
+		if(!this.model.pickPending) {
+			return;
+		}
+		this.phase = rackgrid__$RackGridState_Phase.Pick;
+		var _g = 0;
+		var _g1 = this.pickViews;
+		while(_g < _g1.length) {
+			var v = _g1[_g];
+			++_g;
+			this.pickOverlay.remove(v,true);
+		}
+		this.pickViews = [];
+		this.pickSel = [];
+		var perRow = 8;
+		var n = this.model.owned.length;
+		var _g = 0;
+		var _g1 = n;
+		while(_g < _g1) {
+			var i = _g++;
+			var v = new rackgrid_TileView(110);
+			v.setTile(this.model.owned[i]);
+			var row = i / perRow | 0;
+			var inRow = Math.min(perRow,n - row * perRow) | 0;
+			v.setPosition(flixel_FlxG.width / 2 - (inRow * 124 - 14) / 2 + i % perRow * 124,380 + row * 140);
+			this.pickOverlay.add(v);
+			this.pickViews.push(v);
+			this.pickSel.push(false);
+		}
+		this.refreshPick();
+		this.pickOverlay.set_visible(true);
+		this.pickOverlay.set_active(true);
+	}
+	,pickLimit: function() {
+		return Math.min(rackgrid_RackGridConfig.specialsPicked,this.model.owned.length) | 0;
+	}
+	,pickCount: function() {
+		var n = 0;
+		var _g = 0;
+		var _g1 = this.pickSel;
+		while(_g < _g1.length) {
+			var b = _g1[_g];
+			++_g;
+			if(b) {
+				++n;
+			}
+		}
+		return n;
+	}
+	,refreshPick: function() {
+		var _g = 0;
+		var _g1 = this.pickViews.length;
+		while(_g < _g1) {
+			var i = _g++;
+			this.pickViews[i].setSelected(this.pickSel[i]);
+		}
+		this.pickTitle.set_text("Pick " + this.pickLimit() + " of your " + this.model.owned.length + " special tiles  (" + this.pickCount() + " picked)");
+		var tmp = this.pickCount();
+		var tmp1 = this.pickLimit();
+		this.pickStart.enabled = tmp == tmp1;
+	}
+	,handlePick: function() {
+		if(flixel_FlxG.mouse._leftButton.current != 2) {
+			return;
+		}
+		var _g = 0;
+		var _g1 = this.pickViews.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var v = this.pickViews[i];
+			if(flixel_FlxG.mouse.x >= v.x && flixel_FlxG.mouse.x <= v.x + 110 && flixel_FlxG.mouse.y >= v.y && flixel_FlxG.mouse.y <= v.y + 110) {
+				if(this.pickSel[i]) {
+					this.pickSel[i] = false;
+				} else if(this.pickCount() < this.pickLimit()) {
+					this.pickSel[i] = true;
+				}
+				this.refreshPick();
+				return;
+			}
+		}
+	}
+	,confirmPick: function() {
+		if(!this.pickStart.enabled) {
+			return;
+		}
+		var tmp = this.model;
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = this.pickSel.length;
+		while(_g1 < _g2) {
+			var i = _g1++;
+			if(this.pickSel[i]) {
+				_g.push(this.model.owned[i]);
+			}
+		}
+		tmp.confirmPicks(_g);
+		this.pickOverlay.set_visible(false);
+		this.pickOverlay.set_active(false);
+		this.phase = rackgrid__$RackGridState_Phase.Idle;
+		this.syncAll();
 	}
 	,fire: function() {
 		if(this.phase != rackgrid__$RackGridState_Phase.Idle) {
@@ -142802,6 +143110,8 @@ rackgrid_TileSpec.prototype = {
 	,__class__: rackgrid_TileSpec
 };
 var rackgrid_TileView = function(size) {
+	this.pin = false;
+	this.sel = false;
 	flixel_group_FlxTypedSpriteGroup.call(this,0,0);
 	this.size = size;
 	this.border = new flixel_FlxSprite(-5,-5);
@@ -142875,8 +143185,19 @@ rackgrid_TileView.prototype = $extend(flixel_group_FlxTypedSpriteGroup.prototype
 		this.badgeText.set_text(rackgrid_TileView.badgeFor(t));
 		this.setHits(0);
 	}
+	,sel: null
+	,pin: null
 	,setSelected: function(b) {
-		this.border.set_visible(b);
+		this.sel = b;
+		this.updateBorder();
+	}
+	,setPinned: function(b) {
+		this.pin = b;
+		this.updateBorder();
+	}
+	,updateBorder: function() {
+		this.border.set_visible(this.sel || this.pin);
+		this.border.set_color(this.sel ? -8090 : -7706112);
 	}
 	,setHits: function(n) {
 		this.hitsText.set_text(n > 0 ? "in " + n : "");
@@ -147498,6 +147819,9 @@ openfl_utils__$internal_TouchData.__pool = new lime_utils_ObjectPool(function() 
 	data.reset();
 });
 openfl_utils__$internal_format_amf3_AMF3Array.__meta__ = { fields : { extra : { optional : null}}};
+rackgrid_RackGridConfig.variant = rackgrid_Variant.Standard;
+rackgrid_RackGridConfig.specialsOwned = 8;
+rackgrid_RackGridConfig.specialsPicked = 3;
 rackgrid_RackGridConfig.gridSize = 4;
 rackgrid_RackGridConfig.rackSize = 7;
 rackgrid_RackGridConfig.minWordLength = 3;
