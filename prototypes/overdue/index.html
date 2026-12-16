@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Literary Cannon: Overdue (lending prototype)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>OVERDUE <small>library lending prototype</small></h1>
+    <div id="runbar"></div><button id="helpbtn" title="Rules and how to play">? How to play</button>
+  </header>
+  <div id="loading">Loading the catalogue...</div>
+  <main id="main" hidden>
+    <section id="top">
+      <div id="enemy" class="panel"></div>
+      <div id="clock" class="panel"></div>
+    </section>
+    <section id="center" class="panel">
+      <div id="guide"></div>
+      <div id="wordrow"></div>
+      <div id="preview"></div>
+      <div id="controls"></div>
+    </section>
+    <section id="handwrap" class="panel"><h3>Your hand <span id="handnote"></span></h3><div id="hand"></div></section>
+    <section id="shelves">
+      <div id="calendar" class="panel"></div>
+      <div id="out" class="panel"></div>
+    </section>
+    <section id="logwrap" class="panel"><div id="log"></div></section>
+  </main>
+  <div id="overlay" hidden></div>
+</div>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
