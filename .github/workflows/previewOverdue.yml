@@ -1,0 +1,38 @@
+name: Build Overdue prototype preview
+
+# The Overdue prototype is plain static HTML/JS (no Haxe build). On PRs that touch it,
+# publish the files plus the shared dictionary to preview/<pr-branch> for Vercel's Git integration.
+
+permissions:
+  contents: write
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'prototypes/overdue/**'
+      - '.github/workflows/previewOverdue.yml'
+
+concurrency:
+  group: preview-overdue-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Assemble static site
+        run: |
+          mkdir -p _site
+          cp prototypes/overdue/index.html prototypes/overdue/style.css prototypes/overdue/game.js prototypes/overdue/ui.js _site/
+          cp assets/data/words.json _site/words.json
+
+      - name: Publish to the preview branch
+        uses: JamesIves/github-pages-deploy-action@4.1.1
+        with:
+          branch: preview/${{ github.head_ref }}
+          folder: _site
+          commit-message: Overdue preview build for ${{ github.event.pull_request.head.sha }}
