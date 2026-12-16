@@ -7,6 +7,7 @@ import flixel.FlxState;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import rackgrid.RackGridState;
+import shelf.ShelfState;
 import utils.GlobalState;
 
 class MainMenuState extends FlxState
@@ -44,6 +45,11 @@ class MainMenuState extends FlxState
 		mainPage.addItem("Rack + Grid Prototype", () ->
 		{
 			FlxG.switchState(() -> new RackGridState());
+		});
+
+		mainPage.addItem("Noise + Shelf Prototype", () ->
+		{
+			FlxG.switchState(() -> new ShelfState());
 		});
 
 		mainPage.addItem("Settings", () ->
