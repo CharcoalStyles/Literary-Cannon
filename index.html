@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Literary Cannon: Reshelve (word-verb tactics prototype)</title>
+<style>
+  :root {
+    --paper: #f3ead7; --paper2: #e9dcc0; --ink: #2e2118; --ink2: #6b5846; --wood: #8a5a35; --wood2: #b07a4a;
+    --green: #2f6f4f; --red: #b3382c; --blue: #2b6d9a; --gold: #c8962e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2a1f17; color: var(--ink); font: 15px/1.4 Georgia, 'Times New Roman', serif; }
+  header { background: #1c140e; color: var(--paper); padding: 8px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; font-weight: normal; }
+  header h1 b { color: var(--gold); }
+  #tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  #tabs button { background: #3a2b20; color: var(--paper); border: 1px solid #5a4532; border-radius: 4px; padding: 4px 9px; cursor: pointer; font: inherit; font-size: 13px; }
+  #tabs button.on { background: var(--gold); color: #1c140e; border-color: var(--gold); }
+  #tabs button.done::after { content: ' ✓'; }
+  main { display: flex; gap: 14px; padding: 14px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  #left { width: 520px; max-width: 100%; }
+  #right { width: 430px; max-width: 100%; }
+  .panel { background: var(--paper); border-radius: 8px; padding: 10px 12px; box-shadow: 0 2px 0 #0006; }
+  .panel h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--ink2); font-weight: normal; }
+  #boardwrap { position: relative; background: var(--wood); border-radius: 10px; padding: 8px; box-shadow: 0 3px 0 #0007; }
+  #board { display: block; width: 100%; height: auto; user-select: none; }
+  #brief h2 { margin: 0 0 3px; font-size: 18px; }
+  #brief p { margin: 0; color: var(--ink2); }
+  #stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+  #stats span b { color: var(--green); }
+  #stats .bad b { color: var(--red); }
+  .tiles { display: flex; gap: 5px; flex-wrap: wrap; min-height: 46px; align-items: center; }
+  .tile { width: 40px; height: 44px; border-radius: 5px; background: linear-gradient(#f9efd2, #e3cf9d); border: 1px solid #a68c55; box-shadow: 0 2px 0 #8a7240; font: bold 22px Georgia, serif; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); position: relative; }
+  .tile.used { opacity: .25; cursor: default; box-shadow: none; }
+  .tile.new::after { content: 'new'; position: absolute; top: -7px; right: -4px; font: 9px sans-serif; background: var(--green); color: #fff; border-radius: 6px; padding: 0 4px; }
+  .tile.incoming { opacity: .55; border-style: dashed; cursor: default; }
+  #buffer .tile { background: linear-gradient(#fff, #f0e4bf); }
+  #buffer.empty::before { content: 'Type, or click letters, to spell a word'; color: var(--ink2); font-style: italic; }
+  .wordcard { border-radius: 6px; padding: 8px 10px; background: #fff8; border: 1px dashed #b9a57d; min-height: 64px; }
+  .wordcard.ok { border-style: solid; border-color: var(--green); background: #e6f3e8; }
+  .wordcard.bad { border-color: var(--red); background: #f7e3df; }
+  .wordcard .big { font-size: 17px; font-weight: bold; }
+  .wordcard .tag { display: inline-block; background: var(--green); color: #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; margin-left: 6px; vertical-align: middle; }
+  .btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  button.b { background: var(--wood); color: #fff7e6; border: 0; border-radius: 5px; padding: 6px 11px; cursor: pointer; font: inherit; font-size: 14px; box-shadow: 0 2px 0 #4d2f17; }
+  button.b:hover { background: var(--wood2); }
+  button.b:disabled { opacity: .4; cursor: default; }
+  button.b.alt { background: #6d6150; box-shadow: 0 2px 0 #3d362b; }
+  #choicebar { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  #choicebar button { background: var(--blue); color: #fff; border: 0; border-radius: 5px; padding: 7px 13px; font: inherit; font-size: 15px; cursor: pointer; }
+  #choicebar button:hover { background: #3d8cc4; }
+  #forecast .line { padding: 1px 0; }
+  #forecast .sub { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--ink2); margin-top: 5px; }
+  #forecast .good { color: var(--green); font-weight: bold; }
+  #forecast .badl { color: var(--red); font-weight: bold; }
+  #forecast .dim { color: var(--ink2); }
+  #forecast.preview { outline: 2px solid var(--blue); }
+  .lexgroup { margin: 4px 0; }
+  .lexgroup .lg { font-size: 13px; color: var(--ink2); }
+  .lexgroup .lg b { color: var(--ink); }
+  .chip { display: inline-block; margin: 2px 3px 2px 0; padding: 1px 7px; border-radius: 10px; background: #fff9; border: 1px solid #c4b189; font-size: 13px; cursor: pointer; }
+  .chip:hover { background: #fff; border-color: var(--green); }
+  .chip.no { opacity: .35; cursor: default; }
+  .chip small { color: var(--ink2); }
+  #log { max-height: 130px; overflow: auto; font-size: 13px; color: var(--ink2); }
+  #overlay { position: absolute; inset: 0; background: #1c140ecc; border-radius: 10px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--paper); text-align: center; padding: 20px; }
+  #overlay.show { display: flex; }
+  #overlay h2 { margin: 0; font-size: 28px; }
+  #legend { font-size: 12px; color: var(--ink2); }
+  #legend .k { margin-right: 10px; white-space: nowrap; }
+  label.chk { font-size: 13px; color: var(--ink2); cursor: pointer; }
+  .kbd { font: 11px monospace; background: #0001; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Literary Cannon</b> · Reshelve <span style="opacity:.6;font-size:13px">word-verb tactics prototype</span></h1>
+  <div id="tabs"></div>
+</header>
+<main>
+  <div class="col" id="left">
+    <div class="panel" id="brief"></div>
+    <div id="boardwrap">
+      <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="overlay"></div>
+    </div>
+    <div class="panel" id="stats"></div>
+    <div class="panel" id="legend"></div>
+  </div>
+  <div class="col" id="right">
+    <div class="panel">
+      <h3>Your letters <span id="incoming" style="text-transform:none;letter-spacing:0"></span></h3>
+      <div class="tiles" id="rack"></div>
+      <h3 style="margin-top:10px">Your word</h3>
+      <div class="tiles empty" id="buffer"></div>
+      <div class="wordcard" id="card" style="margin-top:8px"></div>
+      <div id="choicebar"></div>
+      <div class="btnrow">
+        <button class="b" id="bClear">Clear <span class="kbd">Esc</span></button>
+        <button class="b alt" id="bPass">End turn, no word <span class="kbd">Space</span></button>
+        <button class="b alt" id="bUndo">Undo last turn <span class="kbd">Ctrl+Z</span></button>
+        <button class="b alt" id="bRestart">Restart</button>
+      </div>
+    </div>
+    <div class="panel" id="forecast"></div>
+    <div class="panel">
+      <h3>Lexicon <label class="chk" style="float:right;text-transform:none;letter-spacing:0"><input type="checkbox" id="onlySpell" checked> only words I can spell</label></h3>
+      <div id="lex"></div>
+    </div>
+    <div class="panel">
+      <h3>Help <label class="chk" style="float:right;text-transform:none;letter-spacing:0"><input type="checkbox" id="solverOn"> show solver status</label></h3>
+      <div class="btnrow" style="margin-top:0"><button class="b alt" id="bHint">Hint</button><span id="hint" style="align-self:center;font-size:13px;color:var(--ink2)"></span></div>
+    </div>
+    <div class="panel"><h3>Last turn</h3><div id="log">Nothing has happened yet.</div></div>
+  </div>
+</main>
+<script src="lexicon.js"></script>
+<script src="engine.js"></script>
+<script src="solver.js"></script>
+<script src="scenarios.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
