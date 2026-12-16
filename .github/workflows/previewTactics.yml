@@ -1,0 +1,41 @@
+name: Build tactics prototype preview
+
+# The tactics prototype is plain static files (no Haxe build). For a pull request that touches it, copy
+# the playable files to the branch preview/<pr-branch> so Vercel's Git integration serves them as a
+# Preview deployment with no build step. Does not touch gh-pages or main.
+
+permissions:
+  contents: write
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'prototypes/tactics/**'
+      - '.github/workflows/previewTactics.yml'
+
+concurrency:
+  group: preview-tactics-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # Fork PRs get a read-only token, so only build PRs from this repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Stage the playable files
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/_site"
+          cd prototypes/tactics
+          cp index.html lexicon.js engine.js solver.js scenarios.js app.js "$GITHUB_WORKSPACE/_site/"
+          ls -la "$GITHUB_WORKSPACE/_site"
+
+      - name: Publish to the preview branch
+        uses: JamesIves/github-pages-deploy-action@4.1.1
+        with:
+          branch: preview/${{ github.head_ref }}
+          folder: _site
+          commit-message: Preview build for ${{ github.event.pull_request.head.sha }}
