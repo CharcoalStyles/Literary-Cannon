@@ -89887,7 +89887,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 922572;
+	this.version = 671231;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -144586,12 +144586,11 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 		this.text(1470,100,420,"FORECAST",22,-7495501);
 		this.fcWord = this.text(1470,134,420,"",28,-1);
 		this.fcDetail = this.text(1470,214,420,"",20,-3155741);
-		this.fcNoise = this.text(1470,380,420,"",22,-2056144);
-		this.fcOutcome = this.text(1470,470,420,"",20,-1);
-		this.text(1470,700,420,"LAST TURN",22,-7495501);
-		this.feedText = this.text(1470,734,420,"",18,-3155741);
-		this.popText = this.text(470,359,970,"",40,-1);
-		this.popText.set_alignment("center");
+		this.fcNoise = this.text(1470,470,420,"",22,-2056144);
+		this.fcOutcome = this.text(1470,590,420,"",20,-1);
+		this.text(1470,760,420,"LAST TURN",22,-7495501);
+		this.feedText = this.text(1470,794,420,"",18,-3155741);
+		this.popText = this.text(1180,24,600,"",44,-1);
 		this.popText.set_alpha(0);
 		this.hintText = this.text(40,1040,1840,"Click rack tiles or type to spell. Enter casts. A listed noun spawns a unit: click a shelf slot to place it (Esc backs out). Anything else fires as a shell at the front enemy. Longer words and BOMBs are loud; SUPPORT is quiet; Shush passes and cools the room.",17,-7495501);
 		this.overlay = new flixel_group_FlxTypedGroup();
