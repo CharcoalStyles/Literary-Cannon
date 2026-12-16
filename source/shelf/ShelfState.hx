@@ -280,13 +280,12 @@ class ShelfState extends FlxState
 		text(RX, 100, 420, "FORECAST", 22, 0xff8da0b3);
 		fcWord = text(RX, 134, 420, "", 28, 0xffffffff);
 		fcDetail = text(RX, 214, 420, "", 20, 0xffcfd8e3);
-		fcNoise = text(RX, 380, 420, "", 22, 0xffe0a030);
-		fcOutcome = text(RX, 470, 420, "", 20, 0xffffffff);
-		text(RX, 700, 420, "LAST TURN", 22, 0xff8da0b3);
-		feedText = text(RX, 734, 420, "", 18, 0xffcfd8e3);
+		fcNoise = text(RX, 470, 420, "", 22, 0xffe0a030);
+		fcOutcome = text(RX, 590, 420, "", 20, 0xffffffff);
+		text(RX, 760, 420, "LAST TURN", 22, 0xff8da0b3);
+		feedText = text(RX, 794, 420, "", 18, 0xffcfd8e3);
 
-		popText = text(CX, 365 - 6, 970, "", 40, 0xffffffff);
-		popText.alignment = CENTER;
+		popText = text(1180, 24, 600, "", 44, 0xffffffff);
 		popText.alpha = 0;
 		hintText = text(40, 1040, 1840,
 			"Click rack tiles or type to spell. Enter casts. A listed noun spawns a unit: click a shelf slot to place it (Esc backs out). Anything else fires as a shell at the front enemy. Longer words and BOMBs are loud; SUPPORT is quiet; Shush passes and cools the room.",
