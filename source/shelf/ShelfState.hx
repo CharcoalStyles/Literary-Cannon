@@ -114,6 +114,7 @@ class ShelfState extends FlxState
 	var cardBg:Array<FlxSprite> = [];
 	var cardHpBar:Array<FlxSprite> = [];
 	var cardName:Array<FlxText> = [];
+	var cardRole:Array<FlxText> = [];
 	var cardIntent:Array<FlxText> = [];
 	var cardFore:Array<FlxText> = [];
 	var slotBg:Array<FlxSprite> = [];
@@ -152,11 +153,22 @@ class ShelfState extends FlxState
 		if (dict == null)
 			dict = new RackGridDictionary(FlxG.plugins.get(GlobalState).wordList);
 		model = new ShelfModel(dict);
+		#if html5
+		// ?rack=dogscats sets the starting rack (handy for trying specific words)
+		var q = js.Browser.location.search;
+		var at = q.indexOf("rack=");
+		if (at >= 0)
+		{
+			var r = q.substr(at + 5);
+			var amp = r.indexOf("&");
+			model.setRack(amp >= 0 ? r.substr(0, amp) : r);
+		}
+		#end
 		for (c in LETTERS.split(""))
 			letterKeys.push(FlxKey.fromString(c.toUpperCase()));
 
 		text(40, 20, 900, "Noise + Shelf prototype", 36, 0xffffd24a);
-		waveText = text(CX, 30, 700, "", 30, 0xffffffff);
+		waveText = text(720, 26, 700, "", 30, 0xffffffff);
 
 		// ---- left panel: Library, Noise ----
 		text(40, 100, 380, "THE LIBRARY", 22, 0xff8da0b3);
@@ -190,11 +202,11 @@ class ShelfState extends FlxState
 		var tick = new FlxSprite(rowdyX - 2, 258);
 		tick.makeGraphic(4, 52, 0xffffffff);
 		add(tick);
-		text(rowdyX - 40, 308, 120, "ROWDY", 16, 0xffffd24a);
+		text(rowdyX - 60, 308, 120, "ROWDY", 16, 0xffffd24a).alignment = CENTER;
 		var tick2 = new FlxSprite(40 + 380 - 3, 258);
 		tick2.makeGraphic(4, 52, 0xffff5a4a);
 		add(tick2);
-		text(40 + 380 - 96, 308, 100, "COMPLAINT", 16, 0xffff7a6a).alignment = RIGHT;
+		text(40 + 380 - 120, 308, 126, "LIMIT", 16, 0xffff7a6a).alignment = RIGHT;
 		noiseText = text(40, 334, 380, "", 20, 0xffffffff);
 		bagText = text(40, 440, 380, "", 20, 0xff8da0b3);
 
@@ -220,12 +232,14 @@ class ShelfState extends FlxState
 			add(hb);
 			cardHpBar.push(hb);
 			cardName.push(text(x + 12, EY + 10, CARD_W - 24, "", 26, 0xffffffff));
+			var role = text(x + 12, EY + 40, CARD_W - 24, "", 16, 0xffb8a0a8);
+			cardRole.push(role);
 			cardIntent.push(text(x + 12, EY + 92, CARD_W - 24, "", 20, 0xffffc9a0));
 			cardFore.push(text(x + 12, EY + 186, CARD_W - 24, "", 22, 0xffffffff));
 		}
 
 		// ---- shelf ----
-		text(CX, SY - 34, 900, "THE SHELF   (neighbours matter: shared tags buff, a WALL shields its neighbours)", 20, 0xff8da0b3);
+		text(CX, SY - 34, 900, "THE SHELF: shared tags buff, a WALL shields its neighbours", 18, 0xff8da0b3);
 		for (i in 0...ShelfConfig.slots)
 		{
 			var x = slotX(i);
@@ -573,6 +587,7 @@ class ShelfState extends FlxState
 				cardBg[i].visible = false;
 				cardHpBar[i].visible = false;
 				cardName[i].text = "";
+				cardRole[i].text = "";
 				cardIntent[i].text = "";
 				cardFore[i].text = "";
 				continue;
@@ -581,7 +596,8 @@ class ShelfState extends FlxState
 			cardBg[i].visible = true;
 			cardHpBar[i].visible = true;
 			cardBg[i].color = e.rage > 0 ? 0xff5a2a2a : 0xff3a2a33;
-			cardName[i].text = (i == 0 ? "[FRONT] " : (i == b.enemies.length - 1 && i > 0 ? "[BACK] " : "")) + e.name;
+			cardName[i].text = e.name;
+			cardRole[i].text = i == 0 ? "front (BRUISER hits it)" : (i == b.enemies.length - 1 ? "back (FLYER hits it)" : "middle");
 			cardHpBar[i].scale.x = Math.max(0.0001, Math.max(0, e.hp) / e.maxHp);
 			var it = e.intent();
 			var line = e.stunned ? "Staggered: loses its next move." : it.label + " (" + e.dmg() + ")";

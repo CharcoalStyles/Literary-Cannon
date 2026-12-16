@@ -626,6 +626,22 @@ class ShelfModel
 		}
 	}
 
+	/** Debug: replace the rack with these letters ('!' for a bang tile). Points come from the letter table. **/
+	public function setRack(letters:String)
+	{
+		for (i in 0...rack.length)
+		{
+			var c = i < letters.length ? letters.charAt(i).toLowerCase() : "";
+			if (c == "")
+				continue;
+			var pts = 0;
+			for (l in RackGridConfig.letters)
+				if (l.letter == c)
+					pts = l.points;
+			rack[i] = new TileSpec(c, pts);
+		}
+	}
+
 	// ---- words ----
 	public static function lengthNoise(len:Int):Int
 	{
