@@ -89887,7 +89887,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 618509;
+	this.version = 922572;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -144187,6 +144187,28 @@ shelf_ShelfModel.prototype = {
 			--left;
 		}
 	}
+	,setRack: function(letters) {
+		var _g = 0;
+		var _g1 = this.rack.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var c = i < letters.length ? letters.charAt(i).toLowerCase() : "";
+			if(c == "") {
+				continue;
+			}
+			var pts = 0;
+			var _g2 = 0;
+			var _g3 = rackgrid_RackGridConfig.letters;
+			while(_g2 < _g3.length) {
+				var l = _g3[_g2];
+				++_g2;
+				if(l.letter == c) {
+					pts = l.points;
+				}
+			}
+			this.rack[i] = new rackgrid_TileSpec(c,pts);
+		}
+	}
 	,info: function(idxs) {
 		var letters = "";
 		var pts = 0;
@@ -144362,6 +144384,7 @@ var shelf_ShelfState = function() {
 	this.slotBg = [];
 	this.cardFore = [];
 	this.cardIntent = [];
+	this.cardRole = [];
 	this.cardName = [];
 	this.cardHpBar = [];
 	this.cardBg = [];
@@ -144392,6 +144415,7 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 	,cardBg: null
 	,cardHpBar: null
 	,cardName: null
+	,cardRole: null
 	,cardIntent: null
 	,cardFore: null
 	,slotBg: null
@@ -144427,6 +144451,13 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 			shelf_ShelfState.dict = new rackgrid_RackGridDictionary(flixel_FlxG.plugins.get(utils_GlobalState).wordList);
 		}
 		this.model = new shelf_ShelfModel(shelf_ShelfState.dict);
+		var q = $global.location.search;
+		var at = q.indexOf("rack=");
+		if(at >= 0) {
+			var r = HxOverrides.substr(q,at + 5,null);
+			var amp = r.indexOf("&");
+			this.model.setRack(amp >= 0 ? HxOverrides.substr(r,0,amp) : r);
+		}
 		var _g = 0;
 		var _g1 = "abcdefghijklmnopqrstuvwxyz".split("");
 		while(_g < _g1.length) {
@@ -144437,7 +144468,7 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 			this.letterKeys.push(Object.prototype.hasOwnProperty.call(flixel_input_keyboard_FlxKey.fromStringMap.h,s) ? flixel_input_keyboard_FlxKey.fromStringMap.h[s] : -1);
 		}
 		this.text(40,20,900,"Noise + Shelf prototype",36,-11702);
-		this.waveText = this.text(470,30,700,"",30,-1);
+		this.waveText = this.text(720,26,700,"",30,-1);
 		this.text(40,100,380,"THE LIBRARY",22,-7495501);
 		var lb = new flixel_FlxSprite(40,134);
 		lb.makeGraphic(380,30,-1);
@@ -144468,11 +144499,11 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 		var tick = new flixel_FlxSprite(rowdyX - 2,258);
 		tick.makeGraphic(4,52,-1);
 		this.add(tick);
-		this.text(rowdyX - 40,308,120,"ROWDY",16,-11702);
+		this.text(rowdyX - 60,308,120,"ROWDY",16,-11702).set_alignment("center");
 		var tick2 = new flixel_FlxSprite(417,258);
 		tick2.makeGraphic(4,52,-42422);
 		this.add(tick2);
-		this.text(324,308,100,"COMPLAINT",16,-34198).set_alignment("right");
+		this.text(300,308,126,"LIMIT",16,-34198).set_alignment("right");
 		this.noiseText = this.text(40,334,380,"",20,-1);
 		this.bagText = this.text(40,440,380,"",20,-7495501);
 		this.shushBtn = new shelf__$ShelfState_ShButton(40,640,380,80,"",22,-12948656,-11366289,$bind(this,this.shush));
@@ -144509,10 +144540,12 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 			this.add(hb);
 			this.cardHpBar.push(hb);
 			this.cardName.push(this.text(x + 12,110,286,"",26,-1));
+			var role = this.text(x + 12,140,286,"",16,-4677464);
+			this.cardRole.push(role);
 			this.cardIntent.push(this.text(x + 12,192,286,"",20,-13920));
 			this.cardFore.push(this.text(x + 12,286,286,"",22,-1));
 		}
-		this.text(470,386,900,"THE SHELF   (neighbours matter: shared tags buff, a WALL shields its neighbours)",20,-7495501);
+		this.text(470,386,900,"THE SHELF: shared tags buff, a WALL shields its neighbours",18,-7495501);
 		var _g = 0;
 		var _g1 = shelf_ShelfConfig.slots;
 		while(_g < _g1) {
@@ -144894,6 +144927,7 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 				this.cardBg[i].set_visible(false);
 				this.cardHpBar[i].set_visible(false);
 				this.cardName[i].set_text("");
+				this.cardRole[i].set_text("");
 				this.cardIntent[i].set_text("");
 				this.cardFore[i].set_text("");
 				continue;
@@ -144902,7 +144936,8 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 			this.cardBg[i].set_visible(true);
 			this.cardHpBar[i].set_visible(true);
 			this.cardBg[i].set_color(e.rage > 0 ? -10868182 : -12965325);
-			this.cardName[i].set_text((i == 0 ? "[FRONT] " : i == b.enemies.length - 1 && i > 0 ? "[BACK] " : "") + e.name);
+			this.cardName[i].set_text(e.name);
+			this.cardRole[i].set_text(i == 0 ? "front (BRUISER hits it)" : i == b.enemies.length - 1 ? "back (FLYER hits it)" : "middle");
 			this.cardHpBar[i].scale.set_x(Math.max(0.0001,Math.max(0,e.hp) / e.maxHp));
 			var it = e.intent();
 			var line = e.stunned ? "Staggered: loses its next move." : it.label + " (" + e.dmg() + ")";
