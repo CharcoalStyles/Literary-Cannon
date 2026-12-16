@@ -3877,7 +3877,7 @@ ManifestResources.init = function(config) {
 	openfl_text_Font.registerFont(_$_$ASSET_$_$OPENFL_$_$flixel_$fonts_$nokiafc22_$ttf);
 	openfl_text_Font.registerFont(_$_$ASSET_$_$OPENFL_$_$flixel_$fonts_$monsterrat_$ttf);
 	var bundle;
-	var data = "{\"name\":null,\"assets\":\"aoy4:pathy26:assets%2Fimages%2Fcsty.pngy4:sizei271y4:typey5:IMAGEy2:idR1y7:preloadtgoR0y36:assets%2Fimages%2Fimages-go-here.txtR2zR3y4:TEXTR5R7R6tgoR0y36:assets%2Fmusic%2Fmusic-goes-here.txtR2zR3R8R5R9R6tgoR0y26:assets%2Fdata%2Fwords.jsonR2i4605016R3R8R5R10R6tgoR0y34:assets%2Fdata%2Fdata-goes-here.txtR2zR3R8R5R11R6tgoR0y28:assets%2Fdata%2Fletters.jsonR2i1124R3R8R5R12R6tgoR0y36:assets%2Fsounds%2Fsounds-go-here.txtR2zR3R8R5R13R6tgoR2i39706R3y5:MUSICR5y28:flixel%2Fsounds%2Fflixel.mp3y9:pathGroupaR15y28:flixel%2Fsounds%2Fflixel.ogghR6tgoR2i8220R3R14R5y26:flixel%2Fsounds%2Fbeep.mp3R16aR18y26:flixel%2Fsounds%2Fbeep.ogghR6tgoR2i33629R3y5:SOUNDR5R17R16aR15R17hgoR2i6840R3R20R5R19R16aR18R19hgoR2i15744R3y4:FONTy9:classNamey35:__ASSET__flixel_fonts_nokiafc22_ttfR5y30:flixel%2Ffonts%2Fnokiafc22.ttfR6tgoR2i29724R3R21R22y36:__ASSET__flixel_fonts_monsterrat_ttfR5y31:flixel%2Ffonts%2Fmonsterrat.ttfR6tgoR0y33:flixel%2Fimages%2Fui%2Fbutton.pngR2i222R3R4R5R27R6tgoR0y36:flixel%2Fimages%2Flogo%2Fdefault.pngR2i484R3R4R5R28R6tgoR0y42:flixel%2Fimages%2Ftransitions%2Fcircle.pngR2i299R3R4R5R29R6tgoR0y43:flixel%2Fimages%2Ftransitions%2Fdiamond.pngR2i236R3R4R5R30R6tgoR0y42:flixel%2Fimages%2Ftransitions%2Fsquare.pngR2i209R3R4R5R31R6tgoR0y53:flixel%2Fimages%2Ftransitions%2Fdiagonal_gradient.pngR2i730R3R4R5R32R6tgh\",\"rootPath\":null,\"version\":2,\"libraryArgs\":[],\"libraryType\":null}";
+	var data = "{\"name\":null,\"assets\":\"aoy4:pathy36:assets%2Fimages%2Fimages-go-here.txty4:sizezy4:typey4:TEXTy2:idR1y7:preloadtgoR0y26:assets%2Fimages%2Fcsty.pngR2i271R3y5:IMAGER5R7R6tgoR0y26:assets%2Fdata%2Fwords.jsonR2i4605016R3R4R5R9R6tgoR0y34:assets%2Fdata%2Fdata-goes-here.txtR2zR3R4R5R10R6tgoR0y28:assets%2Fdata%2Fletters.jsonR2i1124R3R4R5R11R6tgoR0y36:assets%2Fsounds%2Fsounds-go-here.txtR2zR3R4R5R12R6tgoR0y36:assets%2Fmusic%2Fmusic-goes-here.txtR2zR3R4R5R13R6tgoR2i39706R3y5:MUSICR5y28:flixel%2Fsounds%2Fflixel.mp3y9:pathGroupaR15y28:flixel%2Fsounds%2Fflixel.ogghR6tgoR2i8220R3R14R5y26:flixel%2Fsounds%2Fbeep.mp3R16aR18y26:flixel%2Fsounds%2Fbeep.ogghR6tgoR2i33629R3y5:SOUNDR5R17R16aR15R17hgoR2i6840R3R20R5R19R16aR18R19hgoR2i15744R3y4:FONTy9:classNamey35:__ASSET__flixel_fonts_nokiafc22_ttfR5y30:flixel%2Ffonts%2Fnokiafc22.ttfR6tgoR2i29724R3R21R22y36:__ASSET__flixel_fonts_monsterrat_ttfR5y31:flixel%2Ffonts%2Fmonsterrat.ttfR6tgoR0y33:flixel%2Fimages%2Fui%2Fbutton.pngR2i222R3R8R5R27R6tgoR0y36:flixel%2Fimages%2Flogo%2Fdefault.pngR2i484R3R8R5R28R6tgoR0y43:flixel%2Fimages%2Ftransitions%2Fdiamond.pngR2i236R3R8R5R29R6tgoR0y42:flixel%2Fimages%2Ftransitions%2Fcircle.pngR2i299R3R8R5R30R6tgoR0y42:flixel%2Fimages%2Ftransitions%2Fsquare.pngR2i209R3R8R5R31R6tgoR0y53:flixel%2Fimages%2Ftransitions%2Fdiagonal_gradient.pngR2i730R3R8R5R32R6tgh\",\"rootPath\":null,\"version\":2,\"libraryArgs\":[],\"libraryType\":null}";
 	var manifest = lime_utils_AssetManifest.parse(data,ManifestResources.rootPath);
 	var library = lime_utils_AssetLibrary.fromManifest(manifest);
 	lime_utils_Assets.registerLibrary("default",library);
@@ -89887,7 +89887,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 671231;
+	this.version = 709173;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -143922,6 +143922,9 @@ shelf_Board.prototype = {
 				this.shelf[i] = null;
 			}
 		}
+		if(this.state == shelf_BattleState.Fighting && shelf_ShelfConfig.ambientNoise != 0) {
+			this.applyNoise(shelf_ShelfConfig.ambientNoise);
+		}
 		if(this.libHp <= 0 && this.state == shelf_BattleState.Fighting) {
 			this.state = shelf_BattleState.Lost;
 		}
@@ -144915,6 +144918,9 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 		if(inf.valid && inf.noiseDelta != 0) {
 			t += "\nThis word: " + (inf.noiseDelta > 0 ? "+" : "") + inf.noiseDelta + " -> " + wouldBe;
 		}
+		if(shelf_ShelfConfig.ambientNoise != 0) {
+			t += "\nRoom adds " + (shelf_ShelfConfig.ambientNoise > 0 ? "+" : "") + shelf_ShelfConfig.ambientNoise + " each turn";
+		}
 		this.noiseText.set_text(t);
 	}
 	,syncEnemies: function(fc) {
@@ -145098,11 +145104,15 @@ shelf_ShelfState.prototype = $extend(flixel_FlxState.prototype,{
 		if(parts.length > 0) {
 			n += "\n(" + parts.join(", ") + ")";
 		}
-		if(b.noise + inf.noiseDelta >= shelf_ShelfConfig.noiseMax) {
+		if(shelf_ShelfConfig.ambientNoise != 0) {
+			n += "\nThe room adds " + (shelf_ShelfConfig.ambientNoise > 0 ? "+" : "") + shelf_ShelfConfig.ambientNoise + " at turn end.";
+		}
+		var complains = b.noise + inf.noiseDelta >= shelf_ShelfConfig.noiseMax || fc != null && fc.complaint;
+		if(complains) {
 			n += "\nTHE LIBRARY WILL COMPLAIN: every enemy enraged";
 		}
 		this.fcNoise.set_text(n);
-		this.fcNoise.set_color(b.noise + inf.noiseDelta >= shelf_ShelfConfig.noiseMax ? -42422 : b.noise + inf.noiseDelta >= shelf_ShelfConfig.rowdyAt ? -26048 : -2056144);
+		this.fcNoise.set_color(complains ? -42422 : b.noise + inf.noiseDelta >= shelf_ShelfConfig.rowdyAt ? -26048 : -2056144);
 		if(fc != null) {
 			var o = "AFTER THIS TURN\n";
 			var _g = 0;
@@ -149678,6 +149688,7 @@ shelf_ShelfConfig.rowdyBonus = 0.2;
 shelf_ShelfConfig.noiseAfterComplaint = 4;
 shelf_ShelfConfig.enrageStep = 0.5;
 shelf_ShelfConfig.lengthNoise = [0,0,0,-1,0,1,2,3,4];
+shelf_ShelfConfig.ambientNoise = 1;
 shelf_ShelfConfig.shushNoise = 3;
 shelf_ShelfConfig.libraryHp = 40;
 shelf_ShelfData.raw = ["dog:Swarm:ANIMAL,CANINE","rat:Swarm:ANIMAL,RODENT","bee:Swarm:ANIMAL,INSECT","ant:Swarm:ANIMAL,INSECT","wasp:Swarm:ANIMAL,INSECT","pigeon:Swarm:ANIMAL,BIRD","mouse:Swarm:ANIMAL,RODENT","wolf:Swarm:ANIMAL,CANINE","sausage:Swarm:FOOD,MEAT","moth:Swarm:ANIMAL,INSECT","hornet:Swarm:ANIMAL,INSECT","beetle:Swarm:ANIMAL,INSECT","spider:Swarm:ANIMAL,INSECT","ferret:Swarm:ANIMAL,RODENT","bear:Bruiser:ANIMAL,BEAST","ogre:Bruiser:FANTASY,BEAST","hammer:Bruiser:METAL,WEAPON","rhino:Bruiser:ANIMAL,BEAST","anvil:Bruiser:METAL","lion:Bruiser:ANIMAL,BEAST","tiger:Bruiser:ANIMAL,BEAST","troll:Bruiser:FANTASY,BEAST","giant:Bruiser:FANTASY,BEAST","mace:Bruiser:METAL,WEAPON","boulder:Bruiser:STONE","dictionary:Bruiser:BOOK,HEAVY","encyclopedia:Bruiser:BOOK,HEAVY","gorilla:Bruiser:ANIMAL,BEAST","walrus:Bruiser:ANIMAL,BEAST","crow:Flyer:ANIMAL,BIRD","bat:Flyer:ANIMAL,FLYING","drone:Flyer:METAL,MACHINE","dragon:Flyer:FANTASY,FIRE","owl:Flyer:ANIMAL,BIRD","hawk:Flyer:ANIMAL,BIRD","kite:Flyer:SOFT,WIND","eagle:Flyer:ANIMAL,BIRD","falcon:Flyer:ANIMAL,BIRD","ghost:Flyer:FANTASY,SPOOKY","vulture:Flyer:ANIMAL,BIRD","witch:Flyer:FANTASY,SPOOKY","gull:Flyer:ANIMAL,BIRD","cactus:Turret:PLANT","cannon:Turret:METAL,WEAPON","statue:Turret:STONE","archer:Turret:WEAPON,PERSON","sunflower:Turret:PLANT","turret:Turret:METAL,WEAPON","crossbow:Turret:WOOD,WEAPON","catapult:Turret:WOOD,WEAPON","fountain:Turret:STONE,WATER","sniper:Turret:WEAPON,PERSON","ballista:Turret:WOOD,WEAPON","gargoyle:Turret:STONE,FANTASY","grenade:Bomb:EXPLOSIVE,METAL","volcano:Bomb:FIRE,STONE","firework:Bomb:EXPLOSIVE,FIRE","bomb:Bomb:EXPLOSIVE","dynamite:Bomb:EXPLOSIVE,FIRE","rocket:Bomb:EXPLOSIVE,METAL","mine:Bomb:EXPLOSIVE,METAL","cracker:Bomb:EXPLOSIVE,FIRE","balloon:Bomb:SOFT,EXPLOSIVE","wall:Wall:STONE","door:Wall:WOOD","shield:Wall:METAL","tree:Wall:PLANT,WOOD","knight:Wall:PERSON,METAL","hedge:Wall:PLANT","fence:Wall:WOOD","gate:Wall:WOOD,METAL","bookcase:Wall:WOOD,BOOK","barricade:Wall:WOOD","castle:Wall:STONE","tower:Wall:STONE","vault:Wall:STONE,METAL","pie:Support:FOOD,SWEET","nurse:Support:PERSON","soup:Support:FOOD","cat:Support:ANIMAL,SOFT","pillow:Support:SOFT","tea:Support:FOOD","cake:Support:FOOD,SWEET","bread:Support:FOOD","blanket:Support:SOFT","sofa:Support:SOFT","cushion:Support:SOFT","kitten:Support:ANIMAL,SOFT","puppy:Support:ANIMAL,SOFT","honey:Support:FOOD,SWEET","cookie:Support:FOOD,SWEET","muffin:Support:FOOD,SWEET","teddy:Support:SOFT","fire:Zone:FIRE","swamp:Zone:WATER","storm:Zone:WEATHER,WATER","fog:Zone:WEATHER,WATER","sand:Zone:STONE","glue:Zone:STICKY","mud:Zone:WATER,STICKY","rain:Zone:WEATHER,WATER","blizzard:Zone:WEATHER","lava:Zone:FIRE,STONE","smoke:Zone:FIRE,WEATHER","flood:Zone:WATER","acid:Zone:STICKY"];
