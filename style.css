@@ -38,3 +38,11 @@ button.sel{outline:2px solid var(--gold)}
 #overlay .card{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:16px;max-width:560px;width:100%}
 .shopitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #3d332a}
 #runbar{font-size:13px;color:var(--dim)}
+
+#helpbtn{padding:3px 10px;font-size:13px}
+#guide{background:#1f1a15;border-left:3px solid var(--gold);padding:7px 10px;border-radius:4px;margin-bottom:8px;font-size:14px}
+#guide .steps{color:var(--dim);font-size:13px}#guide .steps b{color:var(--ink)}
+#guide .hint{margin-top:4px;font-weight:bold}
+.card h2{margin:0 0 6px}.card h4{margin:12px 0 3px;color:var(--gold)}.card p,.card li{margin:3px 0;font-size:14px}.card ul{padding-left:20px;margin:3px 0}
+.card .scroll{max-height:70vh;overflow:auto;padding-right:6px}
+[title]{cursor:help}
