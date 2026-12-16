@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var O = window.Overdue, CFG = O.CFG, game = null, term = 3, pulpMode = false;
+  var O = window.Overdue, CFG = O.CFG, game = null, term = 3, helpOpen = true;
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
@@ -46,7 +46,7 @@
 
     // overdue clock
     var ck = $('clock'); ck.innerHTML = '';
-    ck.appendChild(el('h3', '', 'The Overdue Clock'));
+    var h3 = el('h3', '', 'The Overdue Clock (what you owe)'); h3.title = 'Late tiles add fines. Fines grow 10% each turn and make enemies and shops tougher. Pulping tiles reduces them.'; ck.appendChild(h3);
     ck.appendChild(el('div', 'big ' + (r.fines > 10 ? 'bad' : r.fines > 4 ? 'warn' : 'ok'), r.fines + ' fines'));
     ck.appendChild(el('div', '', g.tier()));
     var fb = el('div', 'bar fine'); var fi = el('i'); fi.style.width = Math.min(100, r.fines * 100 / 60) + '%'; fb.appendChild(fi); ck.appendChild(fb);
@@ -82,17 +82,24 @@
       pe.textContent = s; pe.className = pv.valid ? 'ok' : 'warn';
     }
 
+    // guide
+    var gd = $('guide'); gd.innerHTML = '';
+    var steps = el('div', 'steps');
+    steps.innerHTML = 'Each turn: <b>1.</b> spell a word &nbsp; <b>2.</b> choose how long to lend the tiles &nbsp; <b>3.</b> check the Returns forecast &nbsp; <b>4.</b> FIRE. Optional: pulp a tile.';
+    gd.appendChild(steps);
+    var hh = hint(pv, term); gd.appendChild(el('div', 'hint ' + hh.cls, hh.text));
+
     // controls
     var ct = $('controls'); ct.innerHTML = '';
     ct.appendChild(el('span', 'dim', 'Loan term:'));
     CFG.terms.forEach(function (n) {
       var bt = el('button', n === term ? 'sel' : '', n + ' turns (x' + CFG.termMult[n] + ')');
-      bt.onclick = function () { term = n; render(); }; bt.dataset.term = n; ct.appendChild(bt);
+      bt.title = 'Tiles in this word return after ' + n + ' turns. Longer = a bit more damage, tiles away longer.'; bt.onclick = function () { term = n; render(); }; bt.dataset.term = n; ct.appendChild(bt);
     });
     var fire = el('button', 'primary', 'FIRE'); fire.id = 'fire'; fire.disabled = !pv.valid || g.phase !== 'battle';
     fire.onclick = doFire; ct.appendChild(fire);
     var clr = el('button', '', 'Clear'); clr.onclick = function () { g.clearWord(); render(); }; ct.appendChild(clr);
-    var rs = el('button', '', 'Reshelve hand (lose turn)'); rs.id = 'reshelve'; rs.onclick = function () { g.reshelve(); render(); }; ct.appendChild(rs);
+    var rs = el('button', '', 'Reshelve hand (lose turn)'); rs.title = 'Put your whole hand back in the bag and redraw. No loan, no fine, but the enemy still hits.'; rs.id = 'reshelve'; rs.onclick = function () { g.reshelve(); render(); }; ct.appendChild(rs);
 
     // hand
     var hd = $('hand'); hd.innerHTML = '';
@@ -102,7 +109,7 @@
 
     // calendar
     var cal = g.calendar(term, 5), cp = $('calendar'); cp.innerHTML = '';
-    cp.appendChild(el('h3', '', 'Returns forecast (desk handles ' + r.desk + ')'));
+    var ch3 = el('h3', '', 'Returns forecast: tiles coming back (desk takes ' + r.desk + '/turn)'); ch3.title = 'Each bar is how many tiles are due back on that future turn. Red = more than the desk can take, so the extras are late and cost fines.'; cp.appendChild(ch3);
     var cg = el('div', 'cal');
     var mx = Math.max(r.desk + 2, Math.max.apply(null, cal));
     cal.forEach(function (n, i) {
@@ -114,7 +121,7 @@
 
     // checked out
     var ot = $('out'); ot.innerHTML = '';
-    ot.appendChild(el('h3', '', 'Checked out (' + b.out.length + ')   Red = overdue, waiting on the desk'));
+    var oh = el('h3', '', 'Out on loan (' + b.out.length + '): number = turns until back, red ! = late'); oh.title = 'These tiles are not in your bag. They return when the number reaches zero, if the desk has room.'; ot.appendChild(oh);
     var og = el('div', ''); og.id = 'outtiles';
     b.out.slice().sort(function (a, c) { return a.due - c.due; }).forEach(function (t) {
       var d = tileEl(t, { small: true }); d.appendChild(el('span', 'due', t.due <= 0 ? '!' : t.due)); og.appendChild(d);
@@ -130,6 +137,52 @@
     overlay();
   }
 
+  function hint(pv, term) {
+    var g = game, b = g.b, r = g.run;
+    if (b.word.length) {
+      if (pv.len < CFG.minWord) return { cls: 'warn', text: 'Keep going: words need ' + CFG.minWord + ' or more letters.' };
+      if (!pv.valid) return { cls: 'warn', text: 'That is not in the catalogue. Change a letter, or click a tile to put it back.' };
+      var cal = g.calendar(term, 5);
+      for (var i = 0; i < cal.length; i++) if (cal[i] > r.desk) {
+        var over = cal[i] - r.desk;
+        return { cls: 'bad', text: 'Warning: on turn T+' + (i + 1) + ' ' + cal[i] + ' tiles come back but the desk only handles ' + r.desk + '. ' + over + ' will be LATE (+' + over + ' fine each turn). Try a different loan term or a shorter word.' };
+      }
+      return { cls: 'ok', text: 'Looks safe: every return fits the desk. Press FIRE (Enter) to deal ' + pv.dmg + ' damage.' };
+    }
+    if (b.turn === 1 && g.run.battle === 0 && !b.out.length) return { cls: 'warn', text: 'Start here: click tiles in your hand, or just type letters, to spell a word of 3+ letters.' };
+    if (b.hand.length < CFG.handSize) return { cls: 'warn', text: 'Your hand is short because tiles are still out on loan. Spell with what you have, or Reshelve to redraw (costs the turn).' };
+    if (b.out.some(function (t) { return t.late; })) return { cls: 'bad', text: 'Some tiles are overdue and waiting for the desk. Each costs a fine every turn. Avoid sending more than the desk can take back at once.' };
+    return { cls: '', text: 'Spell a word. Bigger words hit harder, but those tiles stay away longer.' };
+  }
+
+  function helpCard() {
+    var c = el('div', 'card'), s = el('div', 'scroll'); c.appendChild(s);
+    s.innerHTML =
+      '<h2>How to play</h2>' +
+      '<p>You are a librarian with a tank and a word cannon. Spell words to damage the patron who has your overdue book, before their hits wear your tank down. Every tile you fire is <b>lent out</b>, not used up. It comes back only when it is due. The trick is the timing.</p>' +
+      '<h4>Each turn</h4><ul>' +
+      '<li><b>Spell a word</b> (3+ letters) from your hand: click tiles or type. Damage is the tile points times a bonus for length.</li>' +
+      '<li><b>Pick a loan term</b>: 2, 3 or 4 turns. That is how long the tiles stay out before they return to your bag. Longer terms add a little damage, but you cannot reuse those tiles for longer.</li>' +
+      '<li><b>Check the Returns forecast</b> (bottom left). It shows how many tiles come back on each coming turn.</li>' +
+      '<li><b>Press FIRE</b>. The patron hits back (their next attack is shown above) and you draw back up to 7.</li></ul>' +
+      '<h4>The bag never reshuffles</h4>' +
+      '<p>You only get tiles back when loans fall due. If too many are out, your hand runs short. That is the squeeze.</p>' +
+      '<h4>The returns desk and fines</h4>' +
+      '<p>The desk can take back only <b>3 tiles per turn</b>. If more are due, the extras are <b>late</b> and each late tile adds <b>1 fine</b> every turn it waits. A red bar in the forecast means lateness is coming. Spread your loans out or send shorter words to avoid it.</p>' +
+      '<h4>The Overdue clock</h4>' +
+      '<p>Fines pile up for the whole run and grow by <b>10% every turn</b> (compound interest). The more you owe, the harder enemies hit, the more HP they have, and the more the shop charges. Fines are the real enemy.</p>' +
+      '<h4>Pulping</h4>' +
+      '<p>Click <b>pulp?</b> on a tile in your word to destroy it forever. It counts <b>double</b> for damage and <b>forgives 1 fine</b>, but your bag gets smaller for good. Use it on tiles you can spare.</p>' +
+      '<h4>Other</h4><ul>' +
+      '<li><b>Reshelve</b> dumps your hand and redraws, but you lose the turn.</li>' +
+      '<li>Win a fight and visit the <b>shop</b>: hire clerks (desk takes more returns), buy amnesty, heal, or add tiles. Fines carry over, loans do not.</li>' +
+      '<li>3 fights, the last is a boss. Silverfish eat a loaned tile. Grak\'thar adds fines.</li>' +
+      '<li>Keys: type letters, Enter fires, Backspace undoes, Esc clears, 2/3/4 sets the loan term, 1 pulps the last tile.</li></ul>';
+    var go = el('button', 'primary', 'Got it, let me play'); go.id = 'closehelp'; go.style.marginTop = '10px';
+    go.onclick = function () { helpOpen = false; render(); }; c.appendChild(go);
+    return c;
+  }
+
   function doFire() {
     var res = game.fire(term);
     if (!res.ok) game.say(res.msg, 'warn');
@@ -138,6 +191,7 @@
 
   function overlay() {
     var o = $('overlay'), g = game, r = g.run;
+    if (helpOpen) { o.hidden = false; o.innerHTML = ''; o.appendChild(helpCard()); return; }
     if (g.phase === 'battle') { o.hidden = true; return; }
     o.hidden = false; o.innerHTML = '';
     var c = el('div', 'card'); o.appendChild(c);
@@ -164,8 +218,9 @@
     }
   }
 
+  $('helpbtn').onclick = function () { helpOpen = true; render(); };
   document.addEventListener('keydown', function (e) {
-    if (!game || game.phase !== 'battle' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!game || helpOpen || game.phase !== 'battle' || e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key;
     if (/^[a-zA-Z]$/.test(k)) { if (game.pickLetter(k.toLowerCase())) render(); }
     else if (k === 'Backspace') { game.unpickLast(); render(); e.preventDefault(); }
