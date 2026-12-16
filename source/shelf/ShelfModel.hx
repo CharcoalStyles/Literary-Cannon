@@ -427,6 +427,8 @@ class Board
 				shelf[i] = null;
 			}
 		}
+		if (state == Fighting && ShelfConfig.ambientNoise != 0)
+			applyNoise(ShelfConfig.ambientNoise);
 		if (libHp <= 0 && state == Fighting)
 			state = Lost;
 		turn++;

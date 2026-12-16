@@ -49,6 +49,8 @@ class ShelfConfig
 	public static var enrageStep:Float = 0.5;
 	/** Noise change by word length (index = letters). Longer than the table uses the last entry plus one per extra letter. **/
 	public static var lengthNoise:Array<Int> = [0, 0, 0, -1, 0, 1, 2, 3, 4];
+	/** Noise the room adds by itself at the end of every turn (enemies are not quiet). 0 turns it off. **/
+	public static var ambientNoise:Int = 1;
 	/** Passing (Shush) lowers Noise by this, redraws the rack, and still costs the turn. **/
 	public static var shushNoise:Int = 3;
 

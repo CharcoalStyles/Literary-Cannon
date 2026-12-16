@@ -573,6 +573,8 @@ class ShelfState extends FlxState
 		var t = 'Noise ${b.noise} / $max' + (b.isRowdy() ? "   ROWDY: everything hits +" + Math.round(ShelfConfig.rowdyBonus * 100) + "%" : "");
 		if (inf.valid && inf.noiseDelta != 0)
 			t += "\nThis word: " + (inf.noiseDelta > 0 ? "+" : "") + inf.noiseDelta + " -> " + wouldBe;
+		if (ShelfConfig.ambientNoise != 0)
+			t += "\nRoom adds " + (ShelfConfig.ambientNoise > 0 ? "+" : "") + ShelfConfig.ambientNoise + " each turn";
 		noiseText.text = t;
 	}
 
@@ -736,10 +738,13 @@ class ShelfState extends FlxState
 			parts.push("! +" + inf.bangs * ShelfConfig.bangNoise);
 		if (parts.length > 0)
 			n += "\n(" + parts.join(", ") + ")";
-		if (b.noise + inf.noiseDelta >= ShelfConfig.noiseMax)
+		if (ShelfConfig.ambientNoise != 0)
+			n += "\nThe room adds " + (ShelfConfig.ambientNoise > 0 ? "+" : "") + ShelfConfig.ambientNoise + " at turn end.";
+		var complains = b.noise + inf.noiseDelta >= ShelfConfig.noiseMax || (fc != null && fc.complaint);
+		if (complains)
 			n += "\nTHE LIBRARY WILL COMPLAIN: every enemy enraged";
 		fcNoise.text = n;
-		fcNoise.color = b.noise + inf.noiseDelta >= ShelfConfig.noiseMax ? 0xffff5a4a : (b.noise + inf.noiseDelta >= ShelfConfig.rowdyAt ? 0xffff9a40 : 0xffe0a030);
+		fcNoise.color = complains ? 0xffff5a4a : (b.noise + inf.noiseDelta >= ShelfConfig.rowdyAt ? 0xffff9a40 : 0xffe0a030);
 
 		if (fc != null)
 		{

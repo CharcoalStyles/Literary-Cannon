@@ -25,7 +25,7 @@ class Sim
 
 		checks();
 
-		for (mode in ["random", "greedy"])
+		for (mode in ["random", "greedy", "reckless"])
 		{
 			var wins = 0;
 			var turns = 0;
@@ -41,7 +41,7 @@ class Sim
 					if (mode == "random")
 						randomTurn(m);
 					else
-						greedyTurn(m);
+						greedyTurn(m, mode == "reckless");
 					t++;
 				}
 				if (m.board.state == Won)
@@ -118,7 +118,7 @@ class Sim
 			valid: true, reason: "", word: "boom", len: 4, bangs: 0, arch: Shell, noun: null, pack: false, n: 1, power: 1, noiseDelta: 3
 		};
 		b3.play(inf, 0);
-		assert(b3.complaints == 1 && b3.enemies[0].rage >= 1 && b3.noise == ShelfConfig.noiseAfterComplaint, "complaint at the threshold");
+		assert(b3.complaints == 1 && b3.enemies[0].rage >= 1 && b3.noise == ShelfConfig.noiseAfterComplaint + ShelfConfig.ambientNoise, "complaint at the threshold");
 		// forecast does not change the real board
 		var m2 = new ShelfModel(dict);
 		m2.rack = [for (c in "dogsqzvx".split("")) new rackgrid.TileSpec(c, 1)];
@@ -208,7 +208,8 @@ class Sim
 		m.castWord(pick, Std.random(ShelfConfig.slots));
 	}
 
-	static function greedyTurn(m:ShelfModel)
+	/** reckless: ignores Noise completely (no complaint penalty, loves long words and "!"). **/
+	static function greedyTurn(m:ShelfModel, reckless:Bool)
 	{
 		var cs = candidates(m, true);
 		var bestScore = -1e9;
@@ -218,7 +219,7 @@ class Sim
 		for (idxs in cs)
 		{
 			var variants = [idxs];
-			if (c.exists("!"))
+			if (c.exists("!") && (reckless || Std.random(2) == 0))
 				variants.push(idxs.concat([c.get("!")[0]]));
 			for (v in variants)
 			{
@@ -232,7 +233,7 @@ class Sim
 					var dmg = 0.0;
 					for (k in 0...f.enemies.length)
 						dmg += Math.min(f.hpBefore[k], f.hpBefore[k] - f.enemies[k].hp);
-					var sc = dmg + 0.8 * (f.libAfter - f.libBefore) - (f.complaint ? 7 : 0) + (f.waveCleared ? 10 : 0);
+					var sc = dmg + 0.8 * (f.libAfter - f.libBefore) - (f.complaint && !reckless ? 7 : 0) + (f.waveCleared ? 10 : 0);
 					if (f.state == Lost)
 						sc -= 200;
 					if (f.state == Won)
